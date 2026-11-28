@@ -11,13 +11,42 @@ class ChatRequest(BaseModel):
     conversation_id: int | None = None
 
 
-class ChatResponse(BaseModel):
+class SourceRef(BaseModel):
+    title: str
+    document_id: int | None = None
+
+
+class JobRef(BaseModel):
+    id: int
+    job_title: str | None = None
+    country: str | None = None
+
+
+class AgencyRef(BaseModel):
+    id: int
+    name: str
+    rl_number: str | None = None
+    license_status: str | None = None
+    license_expiry: str | None = None
+
+
+class ChatReferences(BaseModel):
+    sources: list[SourceRef] = Field(default_factory=list)
+    jobs: list[JobRef] = Field(default_factory=list)
+    agencies: list[AgencyRef] = Field(default_factory=list)
+
+    def is_empty(self) -> bool:
+        return not (self.sources or self.jobs or self.agencies)
+
+
+class ChatResponse(ChatReferences):
     conversation_id: int
     reply: str
 
 
 class ConversationItem(BaseModel):
     id: int
+    title: str | None = None
     created_at: datetime
 
     model_config = {"from_attributes": True}
@@ -34,6 +63,7 @@ class MessageItem(BaseModel):
     id: int
     role: str
     content: str
+    extras: ChatReferences | None = None
     created_at: datetime
 
     model_config = {"from_attributes": True}

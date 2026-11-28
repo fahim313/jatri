@@ -1,5 +1,7 @@
+
 import logging
 from datetime import datetime
+from time import perf_counter
 from zoneinfo import ZoneInfo
 
 from langchain_core.language_models.chat_models import BaseChatModel
@@ -16,6 +18,7 @@ from app.core.exceptions.errors import NotFoundError
 from app.integrations.llm.dependencies import get_router_model
 from app.modules.chat.repositories.chat import ChatRepository
 from app.modules.chat.schemas.chat import (
+    ChatReferences,
     ChatRequest,
     ChatResponse,
     ConversationHistoryResponse,
@@ -25,6 +28,8 @@ from app.modules.chat.schemas.chat import (
 )
 from app.modules.chat.services.prompts import JATRI_SYSTEM_PROMPT
 from app.modules.chat.services.question_router import QuestionRouter
+from app.modules.chat.services.references import build_references
+from app.modules.chat.services.titles import make_title
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -67,15 +72,32 @@ class ChatService:
 
         return "\n".join(parts)
 
+    @staticmethod
+    def _safe_references(
+        messages: list[AnyMessage],
+        reply: str,
+    ) -> ChatReferences:
+        try:
+            return build_references(messages, reply)
+        except Exception:
+            logger.exception("Failed to build chat references")
+            return ChatReferences()
+
     async def send_message(
         self,
         user_id: int,
         request: ChatRequest,
     ) -> ChatResponse:
+        request_started = perf_counter()
+        conversation_id = None
+
         try:
+            db_started = perf_counter()
+
             if request.conversation_id is None:
                 conversation = await self.repository.create_conversation(
                     user_id=user_id,
+                    title=make_title(request.content),
                 )
             else:
                 conversation = await self.repository.get_conversation(
@@ -89,14 +111,32 @@ class ChatService:
                         str(request.conversation_id),
                     )
 
+            conversation_id = conversation.id
+
+            logger.info(
+                "Conversation setup completed in %.3fs | Conversation ID: %s",
+                perf_counter() - db_started,
+                conversation_id,
+            )
+
+            db_started = perf_counter()
+
             history = await self.repository.get_messages(
                 conversation_id=conversation.id,
                 limit=6,
             )
 
+            logger.info(
+                "History retrieval completed in %.3fs | Conversation ID: %s",
+                perf_counter() - db_started,
+                conversation_id,
+            )
+
             conversation_context = self._build_conversation_context(
                 history
             )
+
+            router_started = perf_counter()
 
             route = await self.question_router.route(
                 question=request.content,
@@ -104,15 +144,10 @@ class ChatService:
             )
 
             logger.info(
-                "Question routed | Conversation ID: %s | Types: %s",
-                conversation.id,
+                "Router completed in %.3fs | Conversation ID: %s | Types: %s",
+                perf_counter() - router_started,
+                conversation_id,
                 [item.value for item in route.question_types],
-            )
-
-            logger.info(
-                "DEBUG ROUTE | Question: %s | Types: %s",
-                request.content,
-                route.question_types,
             )
 
             messages: list[AnyMessage] = []
@@ -149,22 +184,40 @@ class ChatService:
 
             logger.info(
                 "Starting agent execution | Conversation ID: %s",
-                conversation.id,
+                conversation_id,
             )
 
             initial_state: MessagesState = {
                 "messages": messages,
             }
 
+            agent_started = perf_counter()
+
             result = await graph.ainvoke(initial_state)
 
             logger.info(
-                "Agent execution completed | Conversation ID: %s",
-                conversation.id,
+                "Agent graph completed in %.3fs | Conversation ID: %s",
+                perf_counter() - agent_started,
+                conversation_id,
             )
 
             final_message = result["messages"][-1]
             reply = self._extract_text(final_message.content)
+
+            reference_started = perf_counter()
+
+            references = self._safe_references(
+                result["messages"],
+                reply,
+            )
+
+            logger.info(
+                "Reference building completed in %.3fs | Conversation ID: %s",
+                perf_counter() - reference_started,
+                conversation_id,
+            )
+
+            db_started = perf_counter()
 
             await self.repository.create_message(
                 conversation_id=conversation.id,
@@ -176,21 +229,45 @@ class ChatService:
                 conversation_id=conversation.id,
                 role="assistant",
                 content=reply,
+                extras=(
+                    None
+                    if references.is_empty()
+                    else references.model_dump(mode="json")
+                ),
             )
 
             await self.session.commit()
 
+            logger.info(
+                "Message persistence and commit completed in %.3fs | Conversation ID: %s",
+                perf_counter() - db_started,
+                conversation_id,
+            )
+
+            logger.info(
+                "Total chat request completed in %.3fs | Conversation ID: %s",
+                perf_counter() - request_started,
+                conversation_id,
+            )
+
             return ChatResponse(
                 conversation_id=conversation.id,
                 reply=reply,
+                sources=references.sources,
+                jobs=references.jobs,
+                agencies=references.agencies,
             )
 
         except Exception:
             await self.session.rollback()
+
             logger.exception(
-                "Chat request failed | User ID: %s",
+                "Chat request failed | User ID: %s | Conversation ID: %s | Elapsed: %.3fs",
                 user_id,
+                conversation_id,
+                perf_counter() - request_started,
             )
+
             raise
 
     async def get_conversations(

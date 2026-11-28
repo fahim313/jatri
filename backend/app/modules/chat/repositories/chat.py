@@ -11,8 +11,9 @@ class ChatRepository:
     async def create_conversation(
         self,
         user_id: int,
+        title: str | None = None,
     ) -> Conversation:
-        conversation = Conversation(user_id=user_id)
+        conversation = Conversation(user_id=user_id, title=title)
 
         self.session.add(conversation)
         await self.session.flush()
@@ -129,11 +130,13 @@ class ChatRepository:
         conversation_id: int,
         role: str,
         content: str,
+        extras: dict | None = None,
     ) -> None:
         message = Message(
             conversation_id=conversation_id,
             role=role,
             content=content,
+            extras=extras,
         )
 
         self.session.add(message)

@@ -26,6 +26,9 @@ def get_chat_model() -> ChatGroq:
         api_key=settings.GROQ_API_KEY,
         model=settings.GROQ_MODEL,
         temperature=0,
+        reasoning_effort="low",
+        reasoning_format="hidden",
+        
     )
 
 

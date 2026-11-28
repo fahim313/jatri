@@ -1,3 +1,4 @@
+
 import logging
 
 from langchain_core.tools import tool
@@ -25,13 +26,33 @@ def create_migrant_tools(session: AsyncSession):
                 top_k=5,
             )
 
+            sources = []
+            seen_sources = set()
+
+            for source in result["sources"]:
+                key = (
+                    source["document_id"],
+                    source["document_title"],
+                )
+
+                if key in seen_sources:
+                    continue
+
+                seen_sources.add(key)
+
+                sources.append({
+                    "document_id": source["document_id"],
+                    "document_title": source["document_title"],
+                })
+
             return {
                 "status": (
                     "found"
                     if result["retrieved_count"] > 0
                     else "not_found"
                 ),
-                **result,
+                "context": result["context"],
+                "sources": sources,
             }
 
         except Exception:
@@ -43,7 +64,6 @@ def create_migrant_tools(session: AsyncSession):
                 "status": "error",
                 "context": "",
                 "sources": [],
-                "retrieved_count": 0,
             }
 
     return [search_migrant_documents]

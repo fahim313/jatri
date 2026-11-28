@@ -43,6 +43,17 @@ Rules:
   - Consider the conversation context when interpreting follow-up
     questions.
   - Do not answer the user's question. Only classify it.
+  Output format:
+  - Return only valid JSON.
+  - Do not include markdown, explanations, or text outside the JSON.
+  - The response must follow this JSON structure:
+  {
+      "question_types": ["agency"],
+      "reasoning": "The user is asking about a recruitment agency."
+  }
+  - question_types must contain one or more of these values:
+    migration, agency, job, general.
+  - The output must be valid JSON.
 """
 
 
@@ -50,7 +61,7 @@ class QuestionRouter:
     def __init__(self, model: BaseChatModel | None = None) -> None:
         self.model = (model or get_router_model()).with_structured_output(
             QuestionRoute,
-            method="function_calling",
+            method="json_mode",
         )
 
     async def route(
