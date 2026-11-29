@@ -10,7 +10,7 @@ const sampleQuestions = [
 
 function HeroSection() {
   const { user } = useAuth();
-  const chatPath = user ? "/chat" : "/agencies";
+  const chatPath = "/chat";
 
   return (
     <section className="border-b border-white/10 bg-zinc-950 px-6 py-16 md:py-24">

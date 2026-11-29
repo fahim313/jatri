@@ -1,5 +1,11 @@
 import { useState } from "react";
-import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
+import {
+  Link,
+  NavLink,
+  Outlet,
+  useLocation,
+  useNavigate,
+} from "react-router-dom";
 import {
   LayoutDashboard,
   BriefcaseBusiness,
@@ -46,7 +52,10 @@ const navItems = [
 function UserLayout() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  const isChat = pathname.startsWith("/chat");
 
   const closeSidebar = () => setSidebarOpen(false);
 
@@ -127,8 +136,12 @@ function UserLayout() {
         </button>
       </aside>
 
-      <div className="flex min-h-screen flex-col md:ml-64">
-        <header className="sticky top-0 z-20 flex items-center justify-between gap-4 border-b border-white/10 bg-zinc-950/95 px-5 py-4 backdrop-blur md:px-8">
+      <div
+        className={`flex flex-col md:ml-64 ${
+          isChat ? "h-dvh" : "min-h-screen"
+        }`}
+      >
+        <header className="sticky top-0 z-20 flex shrink-0 items-center justify-between gap-4 border-b border-white/10 bg-zinc-950/95 px-5 py-4 backdrop-blur md:px-8">
           <div className="flex items-center gap-3">
             <button
               type="button"
@@ -139,7 +152,9 @@ function UserLayout() {
               <Menu size={22} />
             </button>
 
-            <h2 className="text-base font-semibold text-white">Dashboard</h2>
+            <h2 className="text-base font-semibold text-white">
+              {isChat ? "AI Assistant" : "Dashboard"}
+            </h2>
           </div>
 
           <div className="min-w-0 text-right">
@@ -150,7 +165,13 @@ function UserLayout() {
           </div>
         </header>
 
-        <main className="flex-1 bg-zinc-950 p-5 md:p-8">
+        <main
+          className={
+            isChat
+              ? "flex min-h-0 flex-1 flex-col bg-zinc-950"
+              : "flex-1 bg-zinc-950 p-5 md:p-8"
+          }
+        >
           <Outlet />
         </main>
       </div>

@@ -18,6 +18,7 @@ import Login from "../pages/auth/Login";
 import Signup from "../pages/auth/Signup";
 
 import UserDashboard from "../pages/user/Dashboard";
+import Chat from "../pages/user/Chat";
 
 import AdminDashboard from "../pages/admin/Dashboard";
 import AdminJobs from "../pages/admin/Jobs";
@@ -27,21 +28,6 @@ import AdminAgencies from "../pages/admin/Agencies";
 import CreateAgency from "../pages/admin/CreateAgency";
 import EditAgency from "../pages/admin/EditAgency";
 import AdminDocuments from "../pages/admin/Documents";
-
-
-// import Chat from "../pages/user/Chat";
-
-
-function Placeholder({ title }) {
-  return (
-    <div className="flex min-h-[50vh] flex-col items-center justify-center px-6 text-center">
-      <h1 className="text-xl font-semibold text-white">{title}</h1>
-      <p className="mt-2 text-sm text-zinc-400">
-        This page has not been built yet.
-      </p>
-    </div>
-  );
-}
 
 function AppRoutes() {
   return (
@@ -85,15 +71,17 @@ function AppRoutes() {
         </Route>
       </Route>
 
-      {/* User Protected Routes */}
+      {/* Logged-in Routes */}
       <Route element={<ProtectedRoute />}>
         <Route path="/user" element={<UserLayout />}>
           <Route index element={<Navigate to="dashboard" replace />} />
           <Route path="dashboard" element={<UserDashboard />} />
         </Route>
 
-        {/* Chat */}
-        <Route path="/chat" element={<Placeholder title="Jatri AI" />} />
+        {/* Chat: UserLayout-এর ভেতরে, কিন্তু /user-এর অধীনে নয় */}
+        <Route element={<UserLayout />}>
+          <Route path="/chat" element={<Chat />} />
+        </Route>
       </Route>
 
       {/* Not Found */}
