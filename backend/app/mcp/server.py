@@ -1,5 +1,6 @@
 import argparse
 import asyncio
+import os
 
 from mcp.server.mcpserver import MCPServer
 
@@ -55,9 +56,11 @@ async def main():
     if args.transport == "stdio":
         await mcp.run_stdio_async()
     else:
+        port = int(os.getenv("PORT", "8765"))
+
         await mcp.run_streamable_http_async(
             host="0.0.0.0",
-            port=8765,
+            port=port,
             streamable_http_path="/mcp",
         )
 
