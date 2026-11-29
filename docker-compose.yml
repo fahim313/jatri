@@ -1,3 +1,4 @@
+
 services:
   db:
     image: pgvector/pgvector:pg17
@@ -90,6 +91,22 @@ services:
     depends_on:
       db:
         condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: /api/v1
+
+    container_name: jatri_frontend
+    restart: unless-stopped
+
+    ports:
+      - "127.0.0.1:3000:80"
+
+    depends_on:
+      - api
 
 volumes:
   jatri_pgdata:
