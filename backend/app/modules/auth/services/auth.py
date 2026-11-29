@@ -1,3 +1,4 @@
+from app.core.config import settings
 from app.core.exceptions.errors import ConflictError, UnauthorizedError
 from app.core.security import (
     create_access_token,
@@ -17,18 +18,22 @@ class AuthService:
         self.repository = repository
 
     async def register_user(self, user_data: UserRegister):
-        existing_user = await self.repository.get_by_email(
-            user_data.email
-        )
+        email = user_data.email.strip().lower()
+        admin_email = (settings.SEED_ADMIN_EMAIL or "").strip().lower()
+
+        existing_user = await self.repository.get_by_email(email)
 
         if existing_user:
-            raise ConflictError("User", user_data.email)
+            raise ConflictError("User", email)
+
+        role = "admin" if admin_email and email == admin_email else "user"
 
         user = await self.repository.create(
             {
                 "name": user_data.name,
-                "email": user_data.email,
+                "email": email,
                 "password_hash": hash_password(user_data.password),
+                "role": role,
             }
         )
 
