@@ -416,9 +416,10 @@ Never commit `.env` files or API credentials to Git.
 
 ### 3. Start the Backend Services
 
-From the project root, run:
+Return to the project root:
 
 ```bash
+cd ..
 docker compose up --build -d
 ```
 
@@ -426,9 +427,10 @@ This starts the services configured in Docker Compose.
 
 ### 4. Run Database Migrations
 
-From the backend directory:
+Navigate back to the backend directory:
 
 ```bash
+cd backend
 uv run python -m alembic upgrade head
 ```
 
@@ -511,6 +513,28 @@ Jatri supports two roles:
 
 - `user`
 - `admin`
+
+### Demo Admin Credentials
+
+For project evaluation and testing purposes, the following administrator account is provided so that instructors and evaluators can explore the Admin Dashboard.
+
+| Field | Value |
+|---|---|
+| Email | `admin@jatri.com` |
+| Password | `admin123` |
+| Role | `admin` |
+
+**Login Instructions:**
+
+1. Open the [Jatri Live Application](https://jatri-psi.vercel.app).
+2. Log in using the demo admin credentials above.
+3. Open the Admin Dashboard.
+4. Explore the available management features:
+   - Agency Management
+   - Job Offer Management
+   - Migration Document Management
+
+> **Note:** This account is intended for educational project evaluation. It should only contain demo data and must not be used to access sensitive production information.
 
 ---
 
