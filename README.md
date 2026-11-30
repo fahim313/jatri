@@ -226,20 +226,87 @@ Context-Based Answer
 
 ## Database Overview
 
-Jatri uses PostgreSQL for structured application data and pgvector for document embeddings.
+Jatri uses PostgreSQL for structured application data and pgvector for storing document embeddings.
 
-Main database entities include:
+The database consists of the following seven entities:
 
-- Users
-- Agencies
-- Job Offers
-- Documents
-- Document Chunks
-- Conversations and Messages (where implemented)
+- **Users:** Stores user account information, authentication credentials, and roles.
+- **Agencies:** Stores recruiting agency information, license details, and verification records.
+- **Job Offers:** Stores overseas job information, salary, requirements, vacancies, and application deadlines.
+- **Documents:** Stores migration-related documents, source information, review status, and file metadata.
+- **Document Chunks:** Stores extracted document chunks, page information, full-text search vectors, and vector embeddings.
+- **Conversations:** Stores user chat conversations and conversation metadata.
+- **Messages:** Stores individual messages, including their roles, content, and additional response data.
 
-The database schema uses SQLAlchemy ORM and Alembic migrations.
+The database schema is managed using SQLAlchemy ORM and Alembic migrations.
 
-> See the project's Database ER Diagram for entity relationships and details.
+### Database ER Diagram
+
+The following diagram illustrates the database entities, primary keys, foreign keys, and relationships.
+
+```mermaid
+erDiagram
+    USERS {
+        int id PK
+        string name
+        string email UK
+        string password_hash
+        string role
+    }
+
+    AGENCIES {
+        int id PK
+        string name
+        string rl_number UK
+        int managed_by FK
+    }
+
+    JOB_OFFERS {
+        int id PK
+        string country
+        string job_title
+        string salary
+        int managed_by FK
+    }
+
+    CONVERSATIONS {
+        int id PK
+        int user_id FK
+        string title
+    }
+
+    MESSAGES {
+        int id PK
+        int conversation_id FK
+        string role
+        text content
+        json extras
+    }
+
+    DOCUMENTS {
+        int id PK
+        string title
+        string status
+        int managed_by FK
+        int reviewed_by FK
+    }
+
+    DOCUMENT_CHUNKS {
+        int id PK
+        int document_id FK
+        text content
+        int page_number
+        int chunk_index
+        vector embedding
+    }
+
+    USERS ||--o{ AGENCIES : manages
+    USERS ||--o{ JOB_OFFERS : manages
+    USERS ||--o{ CONVERSATIONS : owns
+    USERS ||--o{ DOCUMENTS : manages
+    USERS |o--o{ DOCUMENTS : reviews
+    CONVERSATIONS ||--o{ MESSAGES : contains
+    DOCUMENTS ||--o{ DOCUMENT_CHUNKS : contains
 
 ---
 
