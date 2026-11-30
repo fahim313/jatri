@@ -88,15 +88,15 @@ flowchart TB
     USER["User"]
     ADMIN["Admin"]
 
-    subgraph FRONTEND["Frontend — Vercel"]
+    subgraph FRONTEND["Frontend - Vercel"]
         REACT["React + Vite"]
         USER_DASH["User Dashboard"]
         ADMIN_DASH["Admin Dashboard"]
         CHAT["AI Chat Interface"]
     end
 
-    subgraph BACKEND["Backend — Render"]
-        API["FastAPI — /api/v1"]
+    subgraph BACKEND["Backend - Render"]
+        API["FastAPI - /api/v1"]
         CORE["Core: Config, JWT, Dependencies"]
         AUTH["Auth Module"]
         AGENCY["Agency Module"]
@@ -120,6 +120,7 @@ flowchart TB
 
     USER --> REACT
     ADMIN --> REACT
+
     REACT --> USER_DASH
     REACT --> ADMIN_DASH
     USER_DASH --> CHAT
@@ -152,7 +153,6 @@ flowchart TB
 
     MCP --> AGENCY
     MCP --> JOB
-</mermaid>
 ```
 
 ---
