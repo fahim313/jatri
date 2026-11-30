@@ -135,10 +135,13 @@ flowchart TB
     API --> JOB
     API --> DOC
     API --> CHAT_MODULE
+    API --> MCP
 
+    AUTH --> PG
     AGENCY --> PG
     JOB --> PG
-    AUTH --> PG
+    DOC --> PG
+    CHAT_MODULE --> PG
 
     CHAT_MODULE --> AGENT
     AGENT <--> GROQ
@@ -147,9 +150,11 @@ flowchart TB
     AGENT --> RAG
 
     DOC --> GEMINI
-    DOC --> VECTOR
-    RAG --> VECTOR
+    DOC --> PG
+    RAG --> PG
     RAG --> GROQ
+
+    PG --- VECTOR
 
     MCP --> AGENCY
     MCP --> JOB
@@ -159,7 +164,7 @@ flowchart TB
 
 ## AI Workflow
 
-Jatri routes user questions to the appropriate information source.
+Jatri routes user questions to the appropriate information source based on the question category.
 
 ```mermaid
 flowchart TD
@@ -176,6 +181,7 @@ flowchart TD
 
     DB --> RESULT["Retrieved Information"]
     VECTOR --> RESULT
+
     RESULT --> RESPONSE["Generate Response"]
     LLM --> RESPONSE
     RESPONSE --> USER["User"]
@@ -228,7 +234,7 @@ Context-Based Answer
 
 Jatri uses PostgreSQL for structured application data and pgvector for storing document embeddings.
 
-The database consists of the following seven entities:
+The database consists of seven entities:
 
 - **Users:** Stores user account information, authentication credentials, and roles.
 - **Agencies:** Stores recruiting agency information, license details, and verification records.
@@ -307,6 +313,7 @@ erDiagram
     USERS |o--o{ DOCUMENTS : reviews
     CONVERSATIONS ||--o{ MESSAGES : contains
     DOCUMENTS ||--o{ DOCUMENT_CHUNKS : contains
+```
 
 ---
 
@@ -387,33 +394,35 @@ cd jatri
 
 ### 2. Configure Environment Variables
 
-Create the backend environment file using the provided example:
+Navigate to the backend directory:
 
 ```powershell
 cd backend
 Copy-Item .env.example .env
 ```
 
-Configure the required values in `.env`.
+Configure the required values in `backend/.env`.
 
-Important configuration categories:
+Important configuration categories include:
 
-- Application settings
-- Database connection
-- JWT secret and token expiry
-- Admin seed email
-- Groq API credentials and model configuration
-- Gemini API credentials and embedding configuration
+- Application settings.
+- Database connection.
+- JWT secret and token expiry.
+- Admin seed email.
+- Groq API credentials and model configuration.
+- Gemini API credentials and embedding configuration.
 
-Never commit `.env` or API credentials to Git.
+Never commit `.env` files or API credentials to Git.
 
 ### 3. Start the Backend Services
 
-From the project root:
+From the project root, run:
 
 ```bash
 docker compose up --build -d
 ```
+
+This starts the services configured in Docker Compose.
 
 ### 4. Run Database Migrations
 
@@ -425,7 +434,7 @@ uv run python -m alembic upgrade head
 
 ### 5. Start the Backend API
 
-Use the configured Docker service or the project's local development command.
+If the API is not already running through Docker Compose, start it using the project's local development command.
 
 API documentation:
 
@@ -435,20 +444,21 @@ http://localhost:8001/docs
 
 ### 6. Start the Frontend
 
-From the frontend directory:
+Navigate to the frontend directory:
 
 ```bash
+cd ../frontend
 npm install
 npm run dev
 ```
 
-Configure the frontend API base URL in its environment file:
+Configure the frontend API base URL in the frontend environment file:
 
 ```env
 VITE_API_BASE_URL=http://localhost:8001/api/v1
 ```
 
-The frontend and backend ports may be adjusted according to the local configuration.
+The frontend and backend ports should match the local configuration.
 
 ---
 
@@ -462,7 +472,7 @@ The API is organized under the `/api/v1` prefix.
 
 | Module | Responsibility |
 |---|---|
-| Auth | Registration, login, authentication |
+| Auth | Registration, login, and authentication |
 | Agencies | Agency records and search |
 | Jobs | Job offer management and search |
 | Documents | Migration document management and processing |
@@ -508,7 +518,7 @@ Jatri supports two roles:
 
 Jatri includes an MCP server integration.
 
-The MCP implementation exposes the project's implemented tools, resources, and prompts through its supported transports:
+The MCP implementation exposes the project's supported tools, resources, and prompts through its configured transports:
 
 - HTTP: `/mcp`
 - stdio
@@ -552,7 +562,7 @@ Jatri is designed primarily for:
 
 Jatri could be developed into a service for organizations working with migrant workers.
 
-Potential models include:
+Potential business models include:
 
 - Institutional subscriptions for migration support organizations.
 - Customized information portals for relevant organizations.
