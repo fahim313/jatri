@@ -17,6 +17,7 @@ const COUNTRY_SUGGESTIONS = [
   "Japan",
   "Italy",
 ];
+
 // eslint-disable-next-line react-refresh/only-export-components
 export const emptyJobValues = {
   job_title: "",
@@ -30,14 +31,7 @@ export const emptyJobValues = {
 const inputClass =
   "w-full rounded-md border border-white/10 bg-zinc-950 px-3.5 py-2.5 text-sm text-white outline-none transition placeholder:text-zinc-500 focus:border-white/40 focus:ring-1 focus:ring-white/20";
 
-function todayString() {
-  const now = new Date();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  return `${now.getFullYear()}-${month}-${day}`;
-}
-
-function validate(values, mode) {
+function validate(values) {
   const errors = {};
 
   if (!values.job_title.trim()) {
@@ -56,17 +50,8 @@ function validate(values, mode) {
     }
   }
 
-  if (
-    mode === "create" &&
-    values.application_deadline &&
-    values.application_deadline < todayString()
-  ) {
-    errors.application_deadline = "The deadline cannot be in the past.";
-  }
-
   return errors;
 }
-
 
 function buildPayload(values, initial, mode) {
   const fields = {
@@ -131,7 +116,7 @@ function JobForm({
   };
 
   const submit = (intent) => {
-    const errors = validate(values, mode);
+    const errors = validate(values);
     setFieldErrors(errors);
 
     if (Object.keys(errors).length > 0) return;
@@ -246,7 +231,6 @@ function JobForm({
               id="application_deadline"
               name="application_deadline"
               type="date"
-              min={mode === "create" ? todayString() : undefined}
               value={values.application_deadline}
               onChange={handleChange}
               className={`${inputClass} scheme-dark`}
