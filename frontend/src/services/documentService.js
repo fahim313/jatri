@@ -10,21 +10,25 @@ export const getDocument = async (documentId) => {
   return response.data;
 };
 
-
 export const uploadDocument = async (
   { file, title, sourceType, sourceUrl, description },
   onProgress
 ) => {
   const formData = new FormData();
+
   formData.append("file", file);
   formData.append("title", title);
   formData.append("source_type", sourceType);
 
-  if (sourceUrl) formData.append("source_url", sourceUrl);
-  if (description) formData.append("description", description);
+  if (sourceUrl) {
+    formData.append("source_url", sourceUrl);
+  }
+
+  if (description) {
+    formData.append("description", description);
+  }
 
   const response = await api.post("/documents/", formData, {
-    headers: { "Content-Type": "multipart/form-data" },
     onUploadProgress: (event) => {
       if (onProgress && event.total) {
         onProgress(Math.round((event.loaded * 100) / event.total));
@@ -35,11 +39,39 @@ export const uploadDocument = async (
   return response.data;
 };
 
+export const reviewDocument = async (
+  documentId,
+  decision,
+  rejectionReason = null
+) => {
+  const normalizedDecision =
+    decision?.toLowerCase() === "approved"
+      ? "Approved"
+      : decision?.toLowerCase() === "rejected"
+        ? "Rejected"
+        : null;
 
-export const reviewDocument = async (documentId, decision) => {
-  const response = await api.patch(`/documents/${documentId}/review`, {
-    status: decision,
-  });
+  if (!normalizedDecision) {
+    throw new Error("Invalid document review decision.");
+  }
+
+  if (normalizedDecision === "Rejected" && !rejectionReason?.trim()) {
+    throw new Error("A rejection reason is required.");
+  }
+
+  const payload = {
+    status: normalizedDecision,
+  };
+
+  if (normalizedDecision === "Rejected") {
+    payload.rejection_reason = rejectionReason.trim();
+  }
+
+  const response = await api.patch(
+    `/documents/${documentId}/review`,
+    payload
+  );
+
   return response.data;
 };
 
