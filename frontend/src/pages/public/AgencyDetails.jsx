@@ -139,7 +139,14 @@ function AgencyDetails() {
   const neverChecked =
     !agency.lastVerifiedAt && !agency.sourceUrl;
 
-  const notActive = license.key !== "active";
+  const inactiveStatuses = [
+    "suspended",
+    "expired",
+    "cancelled",
+  ];
+
+  const isInactive = inactiveStatuses.includes(license.key);
+  const isUnknown = license.key === "unknown";
 
   const details = [
     {
@@ -155,7 +162,7 @@ function AgencyDetails() {
       value: formatDate(agency.licenseExpiry),
     },
     {
-      label: "Last checked on Jatri",
+      label: "Last verified",
       value: agency.lastVerifiedAt
         ? formatDate(agency.lastVerifiedAt)
         : "Not recorded",
@@ -186,7 +193,7 @@ function AgencyDetails() {
 
       <main className="mx-auto grid max-w-6xl gap-8 px-6 py-10 lg:grid-cols-[1fr_340px]">
         <div className="space-y-6">
-          {notActive && (
+          {isInactive && (
             <div
               role="alert"
               className={`rounded-md border px-5 py-4 text-sm leading-6 ${
@@ -207,7 +214,21 @@ function AgencyDetails() {
             </div>
           )}
 
-          {!notActive && neverChecked && (
+          {isUnknown && (
+            <div className="rounded-md border border-amber-500/30 bg-amber-500/10 px-5 py-4 text-sm leading-6 text-amber-200">
+              <p className="font-medium">
+                This agency's license status could not be confirmed.
+              </p>
+
+              <p className="mt-1">
+                {license.note} Verify its current license status
+                with the relevant government office before paying
+                or handing over documents.
+              </p>
+            </div>
+          )}
+
+          {!isInactive && !isUnknown && neverChecked && (
             <div className="rounded-md border border-white/15 bg-white/5 px-5 py-4 text-sm leading-6 text-zinc-300">
               Jatri has not recorded a check of this agency against
               an official source. Confirm the license number
@@ -231,7 +252,7 @@ function AgencyDetails() {
                     {item.label}
                   </dt>
 
-                  <dd className="col-span-2 wrap-break-wor font-medium text-white">
+                  <dd className="col-span-2 wrap-break-word font-medium text-white">
                     {item.value}
                   </dd>
                 </div>

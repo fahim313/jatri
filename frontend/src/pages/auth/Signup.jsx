@@ -1,3 +1,4 @@
+
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { registerUser } from "../../services/authService";
@@ -8,15 +9,20 @@ const inputClass =
 const labelClass = "mb-1.5 block text-sm font-medium text-zinc-300";
 
 function isSafePath(path) {
-  return typeof path === "string" && path.startsWith("/") && !path.startsWith("//");
+  return (
+    typeof path === "string" &&
+    path.startsWith("/") &&
+    !path.startsWith("//")
+  );
 }
 
 function Signup() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  
-  const { message: _ignored, ...intent } = location.state || {};
+  const intent = { ...location.state };
+  delete intent.message;
+
   const goingToChat = isSafePath(intent.from) && intent.from === "/chat";
 
   const [showPassword, setShowPassword] = useState(false);

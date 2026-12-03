@@ -2,31 +2,12 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
   parseDate,
-  toDateInput,
   toDateTimeLocal,
 } from "../../utils/agency";
-
-export const LICENSE_STATUSES = ["Active", "Suspended", "Expired", "Cancelled"];
-
-export const emptyAgencyValues = {
-  name: "",
-  rl_number: "",
-  license_status: "Active",
-  license_expiry: "",
-  source_url: "",
-  last_verified_at: "",
-};
-
-export function agencyToFormValues(agency) {
-  return {
-    name: agency.name ?? "",
-    rl_number: agency.rl_number ?? "",
-    license_status: agency.license_status ?? "Active",
-    license_expiry: toDateInput(agency.license_expiry),
-    source_url: agency.source_url ?? "",
-    last_verified_at: toDateTimeLocal(agency.last_verified_at),
-  };
-}
+import {
+  LICENSE_STATUSES,
+  emptyAgencyValues,
+} from "../../utils/agencyForm";
 
 const inputClass =
   "w-full rounded-md border border-white/10 bg-zinc-950 px-3.5 py-2.5 text-sm text-white outline-none transition placeholder:text-zinc-500 focus:border-white/40 focus:ring-1 focus:ring-white/20 [color-scheme:dark]";
@@ -56,8 +37,10 @@ function validate(values) {
   }
 
   const url = values.source_url.trim();
+
   if (url && !isHttpUrl(url)) {
-    errors.source_url = "Enter a full link starting with http:// or https://.";
+    errors.source_url =
+      "Enter a full link starting with http:// or https://.";
   }
 
   if (values.last_verified_at) {
@@ -86,20 +69,28 @@ function toPayload(values) {
   };
 }
 
-
 function changedPayload(values, initial) {
   const next = toPayload(values);
   const prev = toPayload(initial);
   const changed = {};
 
   Object.keys(next).forEach((key) => {
-    if (next[key] !== prev[key]) changed[key] = next[key];
+    if (next[key] !== prev[key]) {
+      changed[key] = next[key];
+    }
   });
 
   return changed;
 }
 
-function Field({ label, htmlFor, required, hint, error, children }) {
+function Field({
+  label,
+  htmlFor,
+  required,
+  hint,
+  error,
+  children,
+}) {
   return (
     <div>
       <label
@@ -145,13 +136,26 @@ function AgencyForm({
       ...prev,
       last_verified_at: toDateTimeLocal(new Date()),
     }));
-    setFieldErrors((prev) => ({ ...prev, last_verified_at: "" }));
+
+    setFieldErrors((prev) => ({
+      ...prev,
+      last_verified_at: "",
+    }));
+
     setNoChanges(false);
   };
 
   const clearChecked = () => {
-    setValues((prev) => ({ ...prev, last_verified_at: "" }));
-    setFieldErrors((prev) => ({ ...prev, last_verified_at: "" }));
+    setValues((prev) => ({
+      ...prev,
+      last_verified_at: "",
+    }));
+
+    setFieldErrors((prev) => ({
+      ...prev,
+      last_verified_at: "",
+    }));
+
     setNoChanges(false);
   };
 
@@ -162,7 +166,9 @@ function AgencyForm({
     setFieldErrors(errors);
     setNoChanges(false);
 
-    if (Object.keys(errors).length > 0) return;
+    if (Object.keys(errors).length > 0) {
+      return;
+    }
 
     if (mode === "edit") {
       const changed = changedPayload(values, initialValues);
@@ -183,8 +189,11 @@ function AgencyForm({
   today.setHours(0, 0, 0, 0);
 
   const expiry = parseDate(values.license_expiry);
+
   const expiryPassed =
-    values.license_status === "Active" && expiry && expiry < today;
+    values.license_status === "Active" &&
+    expiry &&
+    expiry < today;
 
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-6">
@@ -369,8 +378,8 @@ function AgencyForm({
           {submitting
             ? "Saving…"
             : mode === "create"
-            ? "Create agency"
-            : "Save changes"}
+              ? "Create agency"
+              : "Save changes"}
         </button>
       </div>
     </form>

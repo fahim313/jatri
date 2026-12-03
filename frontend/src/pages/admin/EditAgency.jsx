@@ -2,9 +2,8 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 
-import AgencyForm, {
-  agencyToFormValues,
-} from "../../components/admin/AgencyForm";
+import AgencyForm from "../../components/admin/AgencyForm";
+import { agencyToFormValues } from "../../utils/agencyForm";
 import { getAdminAgency, updateAgency } from "../../services/agencyService";
 import { readApiError } from "../../utils/apiError";
 
@@ -52,7 +51,10 @@ function EditAgency() {
             agency: null,
             error: is404
               ? ""
-              : readApiError(err, "Unable to load this agency. Please try again."),
+              : readApiError(
+                  err,
+                  "Unable to load this agency. Please try again."
+                ),
             notFound: is404,
           });
         }
@@ -139,7 +141,9 @@ function EditAgency() {
           All agencies
         </Link>
 
-        <h1 className="mt-4 text-2xl font-semibold text-white">Edit agency</h1>
+        <h1 className="mt-4 text-2xl font-semibold text-white">
+          Edit agency
+        </h1>
         <p className="mt-2 text-sm text-zinc-400">{agency.name}</p>
       </section>
 

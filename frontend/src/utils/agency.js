@@ -9,7 +9,7 @@ export function parseDate(value) {
 
   const text = String(value);
 
-  // "YYYY-MM-DD" স্থানীয় সময়ের মধ্যরাত ধরা হয়, নইলে কোনো দেশে এক দিন আগে দেখায়
+ 
   const date = new Date(
     /^\d{4}-\d{2}-\d{2}$/.test(text) ? `${text}T00:00:00` : text
   );

@@ -1,3 +1,4 @@
+
 /* eslint-disable react-refresh/only-export-components */
 import {
   createContext,
@@ -11,13 +12,26 @@ import {
   getCurrentUser,
 } from "../services/authService";
 
+import { setUnauthorizedHandler } from "../services/api";
+
 const AuthContext = createContext(null);
+
+const isUnauthorized = (error) => {
+  return error?.response?.status === 401;
+};
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    const handleUnauthorized = () => {
+      localStorage.removeItem("access_token");
+      setUser(null);
+    };
+
+    setUnauthorizedHandler(handleUnauthorized);
+
     const initializeAuth = async () => {
       const token = localStorage.getItem("access_token");
 
@@ -29,8 +43,11 @@ export function AuthProvider({ children }) {
       try {
         const currentUser = await getCurrentUser();
         setUser(currentUser);
-      } catch {
-        localStorage.removeItem("access_token");
+      } catch (error) {
+        if (isUnauthorized(error)) {
+          localStorage.removeItem("access_token");
+        }
+
         setUser(null);
       } finally {
         setLoading(false);
@@ -38,6 +55,10 @@ export function AuthProvider({ children }) {
     };
 
     initializeAuth();
+
+    return () => {
+      setUnauthorizedHandler(null);
+    };
   }, []);
 
   const login = async (credentials) => {
@@ -50,7 +71,10 @@ export function AuthProvider({ children }) {
       setUser(currentUser);
       return currentUser;
     } catch (error) {
-      localStorage.removeItem("access_token");
+      if (isUnauthorized(error)) {
+        localStorage.removeItem("access_token");
+      }
+
       setUser(null);
       throw error;
     }

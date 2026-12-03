@@ -1,3 +1,4 @@
+
 import axios from "axios";
 
 const api = axios.create({
@@ -6,6 +7,12 @@ const api = axios.create({
     "Content-Type": "application/json",
   },
 });
+
+let unauthorizedHandler = null;
+
+export const setUnauthorizedHandler = (handler) => {
+  unauthorizedHandler = handler;
+};
 
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem("access_token");
@@ -16,5 +23,23 @@ api.interceptors.request.use((config) => {
 
   return config;
 });
+
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const status = error.response?.status;
+    const url = error.config?.url || "";
+
+    const isAuthEndpoint =
+      url.endsWith("/auth/login") ||
+      url.endsWith("/auth/register");
+
+    if (status === 401 && !isAuthEndpoint) {
+      unauthorizedHandler?.();
+    }
+
+    return Promise.reject(error);
+  }
+);
 
 export default api;

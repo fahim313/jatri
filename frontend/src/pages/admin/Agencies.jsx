@@ -48,16 +48,14 @@ function Agencies() {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
 
-  const [confirm, setConfirm] = useState(null); // agency
+  const [confirm, setConfirm] = useState(null);
   const [busyId, setBusyId] = useState(null);
 
-  
   const [notice, setNotice] = useState(location.state?.notice ?? null);
 
   const loading = data.key !== reloadKey;
   const { agencies, error } = data;
 
-  
   useEffect(() => {
     if (location.state?.notice) {
       navigate(location.pathname, { replace: true, state: null });
@@ -81,7 +79,10 @@ function Agencies() {
           setData({
             key: reloadKey,
             agencies: [],
-            error: readApiError(err, "Unable to load agencies. Please try again."),
+            error: readApiError(
+              err,
+              "Unable to load agencies. Please try again."
+            ),
           });
         }
       }
@@ -105,8 +106,10 @@ function Agencies() {
   );
 
   const counts = useMemo(() => {
-    const active = rows.filter((r) => r.license.key === "active").length;
-    const needsCheck = rows.filter((r) => r.check.key !== "recent").length;
+    const active = rows.filter((row) => row.license.key === "active").length;
+    const needsCheck = rows.filter(
+      (row) => row.check.key !== "recent"
+    ).length;
 
     return {
       total: rows.length,
@@ -150,16 +153,24 @@ function Agencies() {
     try {
       await deleteAgency(agency.id);
 
-      const fresh = await fetchAgencies();
-      setData((prev) => ({ ...prev, agencies: fresh }));
+      setData((prev) => ({
+        ...prev,
+        agencies: prev.agencies.filter((item) => item.id !== agency.id),
+      }));
 
-      setNotice({ type: "success", text: `“${agency.name}” was deleted.` });
+      setNotice({
+        type: "success",
+        text: `“${agency.name}” was deleted.`,
+      });
     } catch (err) {
       console.error("Failed to delete agency:", err);
 
       setNotice({
         type: "error",
-        text: readApiError(err, "Unable to delete this agency. Please try again."),
+        text: readApiError(
+          err,
+          "Unable to delete this agency. Please try again."
+        ),
       });
     } finally {
       setBusyId(null);
@@ -244,7 +255,7 @@ function Agencies() {
             />
             <input
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(event) => setSearch(event.target.value)}
               placeholder="Search agency name or RL number"
               aria-label="Search agencies"
               className="w-full rounded-md border border-white/10 bg-zinc-950 py-2.5 pl-9 pr-3 text-sm text-white outline-none placeholder:text-zinc-500 focus:border-white/30"
@@ -253,7 +264,7 @@ function Agencies() {
 
           <select
             value={status}
-            onChange={(e) => setStatus(e.target.value)}
+            onChange={(event) => setStatus(event.target.value)}
             aria-label="Filter by license status"
             className="rounded-md border border-white/10 bg-zinc-950 px-3 py-2.5 text-sm text-white outline-none focus:border-white/30"
           >
@@ -266,7 +277,7 @@ function Agencies() {
 
           <button
             type="button"
-            onClick={() => setReloadKey((k) => k + 1)}
+            onClick={() => setReloadKey((key) => key + 1)}
             disabled={loading}
             className="inline-flex items-center justify-center gap-2 rounded-md border border-white/10 px-4 py-2.5 text-sm text-zinc-300 transition hover:bg-white/5 disabled:opacity-50"
           >
@@ -307,7 +318,7 @@ function Agencies() {
             <p className="text-sm text-red-400">{error}</p>
             <button
               type="button"
-              onClick={() => setReloadKey((k) => k + 1)}
+              onClick={() => setReloadKey((key) => key + 1)}
               className="mt-4 text-sm text-white underline underline-offset-4"
             >
               Try again
@@ -321,7 +332,7 @@ function Agencies() {
           </p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[900px] text-left text-sm">
+            <table className="w-full min-w-225 text-left text-sm">
               <thead className="border-b border-white/10 text-xs uppercase text-zinc-500">
                 <tr>
                   <th className="px-5 py-3.5 font-medium">Agency</th>
@@ -336,7 +347,10 @@ function Agencies() {
 
               <tbody className="divide-y divide-white/10">
                 {filteredRows.map(({ agency, license, check }) => (
-                  <tr key={agency.id} className="transition hover:bg-white/[0.02]">
+                  <tr
+                    key={agency.id}
+                    className="transition hover:bg-white/2"
+                  >
                     <td className="px-5 py-4">
                       <p className="font-medium text-white">{agency.name}</p>
                       <p className="mt-1 text-xs text-zinc-500">
