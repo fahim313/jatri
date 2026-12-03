@@ -24,13 +24,20 @@ def verify_password(
 
 
 def create_access_token(user_id: int) -> str:
-    expire = datetime.now(UTC) + timedelta(
+    if user_id <= 0:
+        raise ValueError("User ID must be a positive integer.")
+
+    now = datetime.now(UTC)
+    expire = now + timedelta(
         minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES
     )
 
     payload = {
         "sub": str(user_id),
+        "iat": now,
         "exp": expire,
+        "iss": settings.JWT_ISSUER,
+        "aud": settings.JWT_AUDIENCE,
     }
 
     return jwt.encode(
@@ -41,8 +48,23 @@ def create_access_token(user_id: int) -> str:
 
 
 def decode_access_token(token: str) -> dict:
-    return jwt.decode(
+    payload = jwt.decode(
         token,
         settings.SECRET_KEY.get_secret_value(),
         algorithms=[ALGORITHM],
+        issuer=settings.JWT_ISSUER,
+        audience=settings.JWT_AUDIENCE,
+        options={
+            "require": ["sub", "iat", "exp", "iss", "aud"],
+        },
     )
+
+    subject = payload.get("sub")
+
+    if not isinstance(subject, str) or not subject.isdigit():
+        raise jwt.InvalidTokenError("Invalid token subject.")
+
+    if int(subject) <= 0:
+        raise jwt.InvalidTokenError("Invalid token subject.")
+
+    return payload

@@ -1,6 +1,10 @@
 import asyncio
 from getpass import getpass
 
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+
+from app.core.config import settings
 from app.core.security import hash_password
 from app.db.session import SessionLocal
 from app.modules.auth.models.users import User
@@ -13,8 +17,18 @@ async def create_admin():
     password = getpass("Admin password: ")
     confirm_password = getpass("Confirm password: ")
 
+    seed_admin_email = (settings.SEED_ADMIN_EMAIL or "").strip().lower()
+
+    if not seed_admin_email:
+        print("SEED_ADMIN_EMAIL is not configured.")
+        return
+
     if not name or not email or not password:
         print("All fields are required.")
+        return
+
+    if email != seed_admin_email:
+        print("Email does not match SEED_ADMIN_EMAIL.")
         return
 
     if password != confirm_password:
@@ -23,6 +37,14 @@ async def create_admin():
 
     async with SessionLocal() as session:
         repository = UserRepository(session)
+
+        existing_admin = await session.scalar(
+            select(User).where(User.role == "admin")
+        )
+
+        if existing_admin:
+            print("An admin account already exists.")
+            return
 
         existing_user = await repository.get_by_email(email)
 
@@ -37,10 +59,14 @@ async def create_admin():
             role="admin",
         )
 
-        session.add(admin)
-        await session.commit()
+        try:
+            session.add(admin)
+            await session.commit()
+            print(f"Admin account created successfully: {admin.email}")
 
-        print(f"Admin account created successfully: {admin.email}")
+        except IntegrityError:
+            await session.rollback()
+            print("Admin account could not be created due to a database conflict.")
 
 
 if __name__ == "__main__":

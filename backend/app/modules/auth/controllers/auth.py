@@ -1,3 +1,4 @@
+
 from fastapi import APIRouter, status
 
 from app.modules.auth.dependencies import (
@@ -18,6 +19,11 @@ router = APIRouter()
     "/register",
     response_model=UserResponse,
     status_code=status.HTTP_201_CREATED,
+    responses={
+        status.HTTP_409_CONFLICT: {
+            "description": "An account with this email already exists or the email is reserved.",
+        },
+    },
 )
 async def register(
     user_data: UserRegister,
@@ -29,6 +35,11 @@ async def register(
 @router.post(
     "/login",
     response_model=TokenResponse,
+    responses={
+        status.HTTP_401_UNAUTHORIZED: {
+            "description": "Incorrect email or password.",
+        },
+    },
 )
 async def login(
     credentials: UserLogin,
@@ -40,6 +51,11 @@ async def login(
 @router.get(
     "/me",
     response_model=UserResponse,
+    responses={
+        status.HTTP_401_UNAUTHORIZED: {
+            "description": "Authentication credentials are missing or invalid.",
+        },
+    },
 )
 async def get_me(
     current_user: CurrentUserDep,

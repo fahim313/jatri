@@ -1,8 +1,11 @@
-from datetime import UTC, date, datetime
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 from app.core.exceptions.errors import ConflictError, NotFoundError
 from app.modules.jobs.repositories.jobs import JobRepository
 from app.modules.jobs.schemas.jobs import JobOfferCreate, JobOfferUpdate
+
+BANGLADESH_TZ = ZoneInfo("Asia/Dhaka")
 
 
 class JobService:
@@ -15,7 +18,6 @@ class JobService:
             "managed_by": managed_by,
             "status": "Draft",
         })
-
         await self.repository.session.commit()
         return job
 
@@ -39,11 +41,7 @@ class JobService:
             status=job_status,
         )
 
-    async def update_job(
-        self,
-        job_id: int,
-        job_data: JobOfferUpdate,
-    ):
+    async def update_job(self, job_id: int, job_data: JobOfferUpdate):
         job = await self.get_job(job_id)
 
         updated_job = await self.repository.update(
@@ -56,24 +54,27 @@ class JobService:
 
     async def delete_job(self, job_id: int):
         job = await self.get_job(job_id)
-
         await self.repository.delete(job)
         await self.repository.session.commit()
 
     async def publish_job(self, job_id: int):
         job = await self.get_job(job_id)
 
-        if (
-            job.application_deadline
-            and job.application_deadline < date.today()
-        ):
+        if job.status == "Expired":
+            raise ConflictError(
+                "Job",
+                f"{job_id} is expired and cannot be published",
+            )
+
+        today = datetime.now(BANGLADESH_TZ).date()
+
+        if job.application_deadline and job.application_deadline < today:
             raise ConflictError(
                 "Job",
                 f"{job_id} cannot be published because its deadline has passed",
             )
 
         job.status = "Published"
-        job.last_verified_at = datetime.now(UTC)
 
         await self.repository.session.commit()
         return job
@@ -94,11 +95,9 @@ class JobService:
 
     async def expire_job(self, job_id: int):
         job = await self.get_job(job_id)
+        today = datetime.now(BANGLADESH_TZ).date()
 
-        if (
-            job.application_deadline is None
-            or job.application_deadline >= date.today()
-        ):
+        if job.application_deadline is None or job.application_deadline >= today:
             raise ConflictError(
                 "Job",
                 f"{job_id} cannot be expired because its deadline has not passed",

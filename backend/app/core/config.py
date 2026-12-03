@@ -18,17 +18,20 @@ class Settings(BaseSettings):
     DB_USER: str = "postgres"
     DB_PASSWORD: SecretStr
     DB_NAME: str = "jatri"
-    
+
     SEED_ADMIN_EMAIL: str
     SECRET_KEY: SecretStr
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
 
+    JWT_ISSUER: str = "jatri-api"
+    JWT_AUDIENCE: str = "jatri-client"
+
     GROQ_API_KEY: SecretStr
     GROQ_ROUTER_MODEL: str
     GROQ_MODEL: str
-    
+
     GEMINI_API_KEY: SecretStr
-    GEMINI_EMBEDDING_MODEL: str 
+    GEMINI_EMBEDDING_MODEL: str
     GEMINI_EMBEDDING_DIMENSION: int
 
     @property
@@ -55,5 +58,3 @@ def get_settings() -> Settings:
 
 
 settings = get_settings()
-
-

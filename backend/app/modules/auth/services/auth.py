@@ -1,3 +1,5 @@
+from sqlalchemy.exc import IntegrityError
+
 from app.core.config import settings
 from app.core.exceptions.errors import ConflictError, UnauthorizedError
 from app.core.security import (
@@ -21,28 +23,41 @@ class AuthService:
         email = user_data.email.strip().lower()
         admin_email = (settings.SEED_ADMIN_EMAIL or "").strip().lower()
 
+        if admin_email and email == admin_email:
+            raise ConflictError("User", email)
+
         existing_user = await self.repository.get_by_email(email)
 
         if existing_user:
             raise ConflictError("User", email)
 
-        role = "admin" if admin_email and email == admin_email else "user"
+        try:
+            user = await self.repository.create(
+                {
+                    "name": user_data.name,
+                    "email": email,
+                    "password_hash": hash_password(user_data.password),
+                    "role": "user",
+                }
+            )
 
-        user = await self.repository.create(
-            {
-                "name": user_data.name,
-                "email": email,
-                "password_hash": hash_password(user_data.password),
-                "role": role,
-            }
-        )
+            await self.repository.session.commit()
 
-        await self.repository.session.commit()
+        except IntegrityError:
+            await self.repository.session.rollback()
+
+            existing_user = await self.repository.get_by_email(email)
+
+            if existing_user:
+                raise ConflictError("User", email) from None
+
+            raise
 
         return user
 
     async def login_user(self, credentials: UserLogin) -> TokenResponse:
-        user = await self.repository.get_by_email(credentials.email)
+        email = credentials.email.strip().lower()
+        user = await self.repository.get_by_email(email)
 
         if not user or not verify_password(
             credentials.password,
