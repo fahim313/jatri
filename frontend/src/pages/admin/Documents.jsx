@@ -15,7 +15,10 @@ import {
   formatFileSize,
   readDocument,
 } from "../../utils/document";
-import { readApiError } from "../../utils/apiError";
+import {
+  getRetryAfterSeconds,
+  readApiError,
+} from "../../utils/apiError";
 
 const ALLOWED_EXTENSIONS = ["pdf"];
 const MAX_FILE_MB = 20;
@@ -86,6 +89,7 @@ function Documents() {
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState(0);
   const [uploadError, setUploadError] = useState("");
+  const [retryAfter, setRetryAfter] = useState(0);
 
   const [confirm, setConfirm] = useState(null);
   const [busyId, setBusyId] = useState(null);
@@ -148,6 +152,16 @@ function Documents() {
     return () => clearInterval(timer);
   }, [hasProcessing]);
 
+  useEffect(() => {
+    if (retryAfter <= 0) return;
+
+    const timer = setTimeout(() => {
+      setRetryAfter((prev) => Math.max(prev - 1, 0));
+    }, 1000);
+
+    return () => clearTimeout(timer);
+  }, [retryAfter]);
+
   const counts = useMemo(
     () => ({
       total: documents.length,
@@ -193,6 +207,9 @@ function Documents() {
 
   const handleUpload = async (e) => {
     e.preventDefault();
+
+    if (retryAfter > 0 || uploading) return;
+
     setUploadError("");
 
     if (!file) {
@@ -255,9 +272,21 @@ function Documents() {
     } catch (err) {
       console.error("Failed to upload document:", err);
 
-      setUploadError(
-        readApiError(err, "Upload failed. Please try again.")
-      );
+      if (err.response?.status === 429) {
+        const seconds = getRetryAfterSeconds(err);
+
+        setRetryAfter(seconds || 0);
+
+        setUploadError(
+          seconds
+            ? "Too many document upload attempts. Please wait before trying again."
+            : "Too many requests. Please try again later."
+        );
+      } else {
+        setUploadError(
+          readApiError(err, "Upload failed. Please try again.")
+        );
+      }
 
       setUploading(false);
       return;
@@ -394,6 +423,11 @@ function Documents() {
               className="rounded-md border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300"
             >
               {uploadError}
+              {retryAfter > 0 && (
+                <span className="mt-1 block">
+                  Try again in {retryAfter} seconds.
+                </span>
+              )}
             </p>
           )}
 
@@ -525,10 +559,14 @@ function Documents() {
           <div className="flex justify-end">
             <button
               type="submit"
-              disabled={uploading || !file}
+              disabled={uploading || !file || retryAfter > 0}
               className="rounded-md bg-white px-5 py-2.5 text-sm font-medium text-zinc-950 transition hover:bg-zinc-200 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {uploading ? "Uploading…" : "Upload"}
+              {uploading
+                ? "Uploading…"
+                : retryAfter > 0
+                  ? `Wait ${retryAfter}s`
+                  : "Upload"}
             </button>
           </div>
         </form>

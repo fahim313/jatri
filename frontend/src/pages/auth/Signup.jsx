@@ -1,7 +1,10 @@
-
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { registerUser } from "../../services/authService";
+import {
+  getRetryAfterSeconds,
+  readApiError,
+} from "../../utils/apiError";
 
 const inputClass =
   "w-full rounded-md border border-white/10 bg-zinc-900 px-3.5 py-2.5 text-sm text-white outline-none transition placeholder:text-zinc-500 focus:border-white/40 focus:ring-1 focus:ring-white/20";
@@ -29,6 +32,7 @@ function Signup() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [retryAfter, setRetryAfter] = useState(0);
 
   const [formData, setFormData] = useState({
     name: "",
@@ -36,6 +40,16 @@ function Signup() {
     password: "",
     confirm_password: "",
   });
+
+  useEffect(() => {
+    if (retryAfter <= 0) return;
+
+    const timer = setTimeout(() => {
+      setRetryAfter((prev) => Math.max(prev - 1, 0));
+    }, 1000);
+
+    return () => clearTimeout(timer);
+  }, [retryAfter]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -50,6 +64,8 @@ function Signup() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+
+    if (retryAfter > 0 || loading) return;
 
     if (formData.password !== formData.confirm_password) {
       setError("Passwords do not match.");
@@ -73,13 +89,21 @@ function Signup() {
         },
       });
     } catch (err) {
-      const detail = err.response?.data?.detail;
+      if (err.response?.status === 429) {
+        const seconds = getRetryAfterSeconds(err);
 
-      setError(
-        typeof detail === "string"
-          ? detail
-          : "Registration failed. Please try again."
-      );
+        setRetryAfter(seconds || 0);
+
+        setError(
+          seconds
+            ? "Too many registration attempts. Please wait before trying again."
+            : "Too many requests. Please try again later."
+        );
+      } else {
+        setError(
+          readApiError(err, "Registration failed. Please try again.")
+        );
+      }
     } finally {
       setLoading(false);
     }
@@ -199,15 +223,24 @@ function Signup() {
               className="rounded-md border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300"
             >
               {error}
+              {retryAfter > 0 && (
+                <span className="mt-1 block">
+                  Try again in {retryAfter} seconds.
+                </span>
+              )}
             </p>
           )}
 
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || retryAfter > 0}
             className="w-full rounded-md bg-white px-4 py-2.5 text-sm font-medium text-zinc-950 transition hover:bg-zinc-200 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {loading ? "Creating account…" : "Create account"}
+            {loading
+              ? "Creating account…"
+              : retryAfter > 0
+                ? `Wait ${retryAfter}s`
+                : "Create account"}
           </button>
         </form>
 

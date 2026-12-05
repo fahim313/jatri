@@ -1,6 +1,11 @@
-import { useState } from "react";
+
+import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
+import {
+  getRetryAfterSeconds,
+  readApiError,
+} from "../../utils/apiError";
 
 const inputClass =
   "w-full rounded-md border border-white/10 bg-zinc-900 px-3.5 py-2.5 text-sm text-white outline-none transition placeholder:text-zinc-500 focus:border-white/40 focus:ring-1 focus:ring-white/20";
@@ -27,11 +32,22 @@ function Login() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [retryAfter, setRetryAfter] = useState(0);
 
   const [formData, setFormData] = useState({
     email: "",
     password: "",
   });
+
+  useEffect(() => {
+    if (retryAfter <= 0) return;
+
+    const timer = setTimeout(() => {
+      setRetryAfter((previous) => Math.max(0, previous - 1));
+    }, 1000);
+
+    return () => clearTimeout(timer);
+  }, [retryAfter]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -40,10 +56,16 @@ function Login() {
       ...prev,
       [name]: value,
     }));
+
+    if (retryAfter === 0) {
+      setError("");
+    }
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+
+    if (loading || retryAfter > 0) return;
 
     setError("");
     setLoading(true);
@@ -59,12 +81,25 @@ function Login() {
         state: intent,
       });
     } catch (err) {
-      const detail = err.response?.data?.detail;
+      if (err.response?.status === 429) {
+        const seconds = getRetryAfterSeconds(err);
+
+        setError(
+          "Too many login attempts. Please wait before trying again."
+        );
+
+        if (seconds !== null) {
+          setRetryAfter(seconds);
+        }
+
+        return;
+      }
 
       setError(
-        typeof detail === "string"
-          ? detail
-          : "Login failed. Please check your email and password."
+        readApiError(
+          err,
+          "Login failed. Please check your email and password."
+        )
       );
     } finally {
       setLoading(false);
@@ -140,20 +175,31 @@ function Login() {
           </div>
 
           {error && (
-            <p
+            <div
               role="alert"
+              aria-live="polite"
               className="rounded-md border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300"
             >
-              {error}
-            </p>
+              <p>{error}</p>
+
+              {retryAfter > 0 && (
+                <p className="mt-2 font-medium">
+                  Try again in {retryAfter} seconds.
+                </p>
+              )}
+            </div>
           )}
 
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || retryAfter > 0}
             className="w-full rounded-md bg-white px-4 py-2.5 text-sm font-medium text-zinc-950 transition hover:bg-zinc-200 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {loading ? "Signing in…" : "Sign in"}
+            {loading
+              ? "Signing in…"
+              : retryAfter > 0
+                ? `Wait ${retryAfter}s`
+                : "Sign in"}
           </button>
         </form>
 

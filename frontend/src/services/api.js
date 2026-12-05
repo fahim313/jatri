@@ -3,15 +3,30 @@ import axios from "axios";
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL,
-  headers: {
-    "Content-Type": "application/json",
-  },
 });
 
 let unauthorizedHandler = null;
 
 export const setUnauthorizedHandler = (handler) => {
   unauthorizedHandler = handler;
+};
+
+export const getRetryAfterSeconds = (error) => {
+  if (!axios.isAxiosError(error)) {
+    return null;
+  }
+
+  const retryAfter = error.response?.headers?.["retry-after"];
+
+  if (!retryAfter) {
+    return null;
+  }
+
+  const seconds = Number(retryAfter);
+
+  return Number.isFinite(seconds) && seconds > 0
+    ? seconds
+    : null;
 };
 
 api.interceptors.request.use((config) => {
@@ -30,9 +45,13 @@ api.interceptors.response.use(
     const status = error.response?.status;
     const url = error.config?.url || "";
 
+    const normalizedUrl = url
+      .split("?")[0]
+      .replace(/\/+$/, "");
+
     const isAuthEndpoint =
-      url.endsWith("/auth/login") ||
-      url.endsWith("/auth/register");
+      normalizedUrl.endsWith("/auth/login") ||
+      normalizedUrl.endsWith("/auth/register");
 
     if (status === 401 && !isAuthEndpoint) {
       unauthorizedHandler?.();
