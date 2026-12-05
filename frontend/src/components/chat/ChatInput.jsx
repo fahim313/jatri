@@ -3,7 +3,14 @@ import { ArrowUp } from "lucide-react";
 
 import { MAX_MESSAGE_LENGTH } from "../../utils/chat";
 
-function ChatInput({ value, onChange, onSubmit, sending, disabled }) {
+function ChatInput({
+  value,
+  onChange,
+  onSubmit,
+  sending,
+  disabled,
+  cooldownSeconds = 0,
+}) {
   const textareaRef = useRef(null);
 
   useEffect(() => {
@@ -44,10 +51,15 @@ function ChatInput({ value, onChange, onSubmit, sending, disabled }) {
             value={value}
             onChange={(e) => onChange(e.target.value)}
             onKeyDown={handleKeyDown}
+            disabled={disabled}
             rows={1}
-            placeholder="Ask about agencies, jobs or migration rules"
+            placeholder={
+              cooldownSeconds > 0
+                ? `Please wait ${cooldownSeconds}s before sending`
+                : "Ask about agencies, jobs or migration rules"
+            }
             aria-label="Your question"
-            className="`max-h-50 min-h-10 flex-1 resize-none bg-transparent px-2 py-2 text-sm leading-6 text-white outline-none placeholder:text-zinc-500"
+            className="max-h-50 min-h-10 flex-1 resize-none bg-transparent px-2 py-2 text-sm leading-6 text-white outline-none placeholder:text-zinc-500 disabled:cursor-not-allowed disabled:opacity-50"
           />
 
           <button
@@ -62,9 +74,11 @@ function ChatInput({ value, onChange, onSubmit, sending, disabled }) {
 
         <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-zinc-500">
           <span>
-            {sending
-              ? "Waiting for the answer. You can keep typing."
-              : "Enter to send · Shift+Enter for a new line"}
+            {cooldownSeconds > 0
+              ? `Rate limit reached. Try again in ${cooldownSeconds}s.`
+              : sending
+                ? "Waiting for the answer. You can keep typing."
+                : "Enter to send · Shift+Enter for a new line"}
           </span>
 
           {length >= 1500 && (

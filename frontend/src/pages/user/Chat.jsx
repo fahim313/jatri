@@ -24,11 +24,13 @@ import {
   readExtras,
   readServerMessage,
 } from "../../utils/chat";
-import { readApiError } from "../../utils/apiError";
+import {
+  readApiError,
+  getRetryAfterSeconds,
+} from "../../utils/apiError";
 
 const LIST_PAGE = 20;
-const MESSAGE_PAGE = 100; 
-
+const MESSAGE_PAGE = 100;
 
 async function fetchRecentMessages(conversationId) {
   const first = await getConversationMessages(conversationId, {
@@ -66,6 +68,7 @@ function Chat() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [notice, setNotice] = useState(null);
+  const [retryAfter, setRetryAfter] = useState(0);
 
   const [listReload, setListReload] = useState(0);
   const [list, setList] = useState({ key: null, items: [], total: 0, error: "" });
@@ -78,7 +81,16 @@ function Chat() {
 
   const loadingList = list.key !== listReload;
 
-  // কথোপকথনের তালিকা
+  useEffect(() => {
+    if (retryAfter <= 0) return undefined;
+
+    const timer = setTimeout(() => {
+      setRetryAfter((current) => Math.max(0, current - 1));
+    }, 1000);
+
+    return () => clearTimeout(timer);
+  }, [retryAfter]);
+
   useEffect(() => {
     let ignore = false;
 
@@ -115,7 +127,6 @@ function Chat() {
     };
   }, [listReload]);
 
-  
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [messages, sending]);
@@ -179,7 +190,7 @@ function Chat() {
 
     if (sendingRef.current) return;
 
-    openRequestRef.current += 1; // চলমান লোড বাতিল
+    openRequestRef.current += 1;
     setActiveId(null);
     setMessages([]);
     setHiddenCount(0);
@@ -195,7 +206,8 @@ function Chat() {
       !content ||
       content.length > MAX_MESSAGE_LENGTH ||
       sendingRef.current ||
-      threadLoading
+      threadLoading ||
+      retryAfter > 0
     ) {
       return;
     }
@@ -208,7 +220,6 @@ function Chat() {
 
     const localId = nextLocalId();
 
-    
     setMessages((prev) => [
       ...prev.filter((m) => !m.failed),
       { id: localId, role: "user", content },
@@ -237,6 +248,19 @@ function Chat() {
     } catch (err) {
       console.error("Failed to send message:", err);
 
+      if (err?.response?.status === 429) {
+        const seconds = getRetryAfterSeconds(err);
+
+        if (seconds !== null) {
+          setRetryAfter(seconds);
+        }
+
+        setNotice({
+          type: "error",
+          text: "Too many chat requests. Please wait before sending another message.",
+        });
+      }
+
       setMessages((prev) =>
         prev.map((m) =>
           m.id === localId
@@ -250,7 +274,6 @@ function Chat() {
     }
   };
 
-  
   const initialSentRef = useRef(false);
 
   useEffect(() => {
@@ -261,7 +284,6 @@ function Chat() {
       if (initialSentRef.current) return;
       initialSentRef.current = true;
 
-      
       navigate(location.pathname, { replace: true, state: null });
       send(buildQuestion(intent));
     }, 0);
@@ -403,7 +425,14 @@ function Chat() {
                 : "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
             }`}
           >
-            <span>{notice.text}</span>
+            <span>
+              {notice.text}
+              {retryAfter > 0 && (
+                <span className="ml-1">
+                  You can send another message in {retryAfter}s.
+                </span>
+              )}
+            </span>
             <button
               type="button"
               onClick={() => setNotice(null)}
@@ -447,7 +476,8 @@ function Chat() {
                       <button
                         type="button"
                         onClick={() => send(question)}
-                        className="w-full rounded-md border border-white/10 bg-zinc-900 px-4 py-3 text-left text-sm text-zinc-300 transition hover:border-white/25 hover:text-white"
+                        disabled={retryAfter > 0}
+                        className="w-full rounded-md border border-white/10 bg-zinc-900 px-4 py-3 text-left text-sm text-zinc-300 transition hover:border-white/25 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         {question}
                       </button>
@@ -485,7 +515,8 @@ function Chat() {
           onChange={setDraft}
           onSubmit={() => send(draft, { fromDraft: true })}
           sending={sending}
-          disabled={threadLoading}
+          disabled={threadLoading || retryAfter > 0}
+          cooldownSeconds={retryAfter}
         />
       </section>
 
