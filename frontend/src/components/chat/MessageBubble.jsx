@@ -212,7 +212,7 @@ export function ThinkingBubble() {
               />
             ))}
           </span>
-          Searching the approved documents…
+          Thinking....
         </div>
 
         {slow && (
