@@ -1,5 +1,6 @@
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -10,14 +11,21 @@ ROOT_DIR = Path(__file__).resolve().parents[3]
 
 class Settings(BaseSettings):
     APP_NAME: str = "Jatri"
-    APP_ENV: str = "development"
+    APP_ENV: Literal["development", "staging", "production"] = "production"
     API_V1_PREFIX: str = "/api/v1"
+
+    CORS_ORIGINS: list[str] = [
+        "http://localhost:5173",
+        "https://jatri-psi.vercel.app",
+    ]
 
     DB_HOST: str = "localhost"
     DB_PORT: int = 5433
     DB_USER: str = "postgres"
     DB_PASSWORD: SecretStr
     DB_NAME: str = "jatri"
+
+    REDIS_URL: SecretStr
 
     SEED_ADMIN_EMAIL: str
     SECRET_KEY: SecretStr

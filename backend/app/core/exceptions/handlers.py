@@ -4,6 +4,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 
 from app.core.exceptions.errors import (
+    APIRateLimitError,
     AppError,
     ConflictError,
     EmbeddingUnavailableError,
@@ -48,6 +49,21 @@ def register_exception_handlers(app: FastAPI) -> None:
             content={"detail": str(exc)},
         )
 
+    @app.exception_handler(APIRateLimitError)
+    async def api_rate_limited(
+        _: Request,
+        exc: APIRateLimitError,
+    ) -> JSONResponse:
+        return JSONResponse(
+            status_code=429,
+            content={
+                "detail": "Too many requests. Please try again later."
+            },
+            headers={
+                "Retry-After": str(exc.retry_after_seconds),
+            },
+        )
+
     @app.exception_handler(LLMUnavailableError)
     async def llm_unavailable(
         _: Request,
@@ -60,7 +76,7 @@ def register_exception_handlers(app: FastAPI) -> None:
             content={
                 "detail": "The assistant is unavailable. Try again later."
             },
-         )
+        )
 
     @app.exception_handler(LLMRateLimitError)
     async def llm_rate_limited(
@@ -71,20 +87,19 @@ def register_exception_handlers(app: FastAPI) -> None:
             "LLM rate limit reached. Retry after: %s",
             exc.retry_after_seconds,
         )
-    
+
         headers: dict[str, str] = {}
-    
+
         if exc.retry_after_seconds is not None:
             headers["Retry-After"] = str(exc.retry_after_seconds)
-    
+
         return JSONResponse(
             status_code=429,
             content={
                 "detail": "The assistant is busy right now. Please try again later."
             },
             headers=headers,
-        )     
-        
+        )
 
     @app.exception_handler(EmbeddingUnavailableError)
     async def embedding_unavailable(

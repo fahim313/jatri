@@ -34,11 +34,20 @@ class ForbiddenError(AppError):
         super().__init__(message)
 
 
+class APIRateLimitError(AppError):
+    """Raised when an API rate limit is exceeded."""
+
+    def __init__(self, retry_after_seconds: int):
+        self.retry_after_seconds = retry_after_seconds
+        super().__init__("Too many requests")
+
+
 class LLMUnavailableError(AppError):
     """Raised when the LLM provider is unavailable."""
 
     def __init__(self, message: str = "LLM provider is unavailable"):
         super().__init__(message)
+
 
 class LLMRateLimitError(LLMUnavailableError):
     """Raised when the LLM provider rate limit is reached."""
@@ -49,10 +58,11 @@ class LLMRateLimitError(LLMUnavailableError):
         message: str = "LLM provider rate limit reached",
     ):
         super().__init__(message)
-        self.retry_after_seconds: int | None = retry_after_seconds        
+        self.retry_after_seconds = retry_after_seconds
+
 
 class EmbeddingUnavailableError(AppError):
     """Raised when the embedding provider is unavailable."""
 
     def __init__(self, message: str = "Embedding service is unavailable"):
-        super().__init__(message)        
+        super().__init__(message)

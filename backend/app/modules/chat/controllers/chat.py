@@ -1,7 +1,10 @@
 from fastapi import APIRouter, Query, Response, status
 
 from app.modules.auth.dependencies import CurrentUserDep
-from app.modules.chat.dependencies import ChatServiceDep
+from app.modules.chat.dependencies import (
+    ChatRateLimitDep,
+    ChatServiceDep,
+)
 from app.modules.chat.schemas.chat import (
     ChatRequest,
     ChatResponse,
@@ -16,11 +19,17 @@ router = APIRouter()
     "/",
     response_model=ChatResponse,
     status_code=status.HTTP_200_OK,
+    responses={
+        status.HTTP_429_TOO_MANY_REQUESTS: {
+            "description": "Chat rate limit exceeded.",
+        },
+    },
 )
 async def send_message(
     request: ChatRequest,
     current_user: CurrentUserDep,
     chat_service: ChatServiceDep,
+    _: ChatRateLimitDep,
 ) -> ChatResponse:
     return await chat_service.send_message(
         user_id=current_user.id,

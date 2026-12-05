@@ -3,7 +3,10 @@ from typing import Annotated
 from fastapi import APIRouter, File, Form, Query, UploadFile, status
 
 from app.modules.auth.dependencies import AdminUserDep
-from app.modules.documents.dependencies import DocumentServiceDep
+from app.modules.documents.dependencies import (
+    DocumentServiceDep,
+    DocumentUploadRateLimitDep,
+)
 from app.modules.documents.schemas.document_schema import (
     DocumentCreate,
     DocumentResponse,
@@ -17,10 +20,16 @@ router = APIRouter()
     "/",
     response_model=DocumentResponse,
     status_code=status.HTTP_201_CREATED,
+    responses={
+        status.HTTP_429_TOO_MANY_REQUESTS: {
+            "description": "Document upload rate limit exceeded.",
+        },
+    },
 )
 async def upload_document(
     service: DocumentServiceDep,
     current_user: AdminUserDep,
+    _: DocumentUploadRateLimitDep,
     file: Annotated[UploadFile, File()],
     title: Annotated[str, Form(min_length=1, max_length=255)],
     source_type: Annotated[str, Form(min_length=1, max_length=100)],
