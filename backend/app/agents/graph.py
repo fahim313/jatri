@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.agents.tools.agency_tools import create_agency_tools
 from app.agents.tools.job_tools import create_job_tools
 from app.agents.tools.migrant_tools import create_migrant_tools
+from app.integrations.llm.groq import raise_if_llm_error
 from app.modules.chat.services.routing_schemas import QuestionType
 
 logger = logging.getLogger("uvicorn.error")
@@ -141,12 +142,16 @@ MIGRATION DOCUMENT VERIFICATION RULES:
     async def agent_node(state: MessagesState):
         started = perf_counter()
 
-        response = await model_with_tools.ainvoke(
-            [
-                SystemMessage(content=effective_system_prompt),
-                *state["messages"],
-            ]
-        )
+        try:
+            response = await model_with_tools.ainvoke(
+                [
+                    SystemMessage(content=effective_system_prompt),
+                    *state["messages"],
+                ]
+            )
+        except Exception as exc:
+            raise_if_llm_error(exc)
+            raise
 
         usage = response.usage_metadata or {}
 

@@ -2,14 +2,26 @@ import json
 import logging
 from typing import Any
 
-from groq import APIError, AsyncGroq, BadRequestError, RateLimitError
+from groq import (
+    APIConnectionError,
+    APIError,
+    APIStatusError,
+    APITimeoutError,
+    AsyncGroq,
+    BadRequestError,
+    RateLimitError,
+)
 from groq.types.chat import (
     ChatCompletion,
     ChatCompletionMessageParam,
     ChatCompletionToolParam,
 )
 
-from app.core.exceptions.errors import LLMRateLimitError, LLMUnavailableError
+from app.core.exceptions.errors import (
+    LLMRateLimitError,
+    LLMTimeoutError,
+    LLMUnavailableError,
+)
 from app.integrations.llm.base import (
     ChatMessage,
     LLMReply,
@@ -18,9 +30,6 @@ from app.integrations.llm.base import (
 )
 
 MAX_TOOL_ROUNDS = 5
-
-# Attempts for a single model call when the model produces an invalid
-# tool call. Keep this low because every attempt consumes tokens.
 MAX_TOOL_CALL_ATTEMPTS = 2
 
 TOOL_FAILURE_RESULT: dict[str, object] = {
@@ -91,16 +100,38 @@ def retry_after_seconds(exc: RateLimitError) -> int | None:
         return None
 
     try:
-        return int(float(value))
-    except ValueError:
+        return max(0, int(float(value)))
+    except (ValueError, TypeError):
         return None
 
 
-def to_llm_error(exc: APIError) -> LLMUnavailableError:
+def to_llm_error(exc: Exception) -> Exception | None:
     if isinstance(exc, RateLimitError):
         return LLMRateLimitError(retry_after_seconds(exc))
 
-    return LLMUnavailableError()
+    if isinstance(exc, APITimeoutError):
+        return LLMTimeoutError()
+
+    if isinstance(exc, APIConnectionError):
+        return LLMUnavailableError()
+
+    if isinstance(exc, APIStatusError):
+        if exc.status_code >= 500:
+            return LLMUnavailableError()
+
+        return None
+
+    if isinstance(exc, APIError):
+        return LLMUnavailableError()
+
+    return None
+
+
+def raise_if_llm_error(exc: Exception) -> None:
+    mapped_error = to_llm_error(exc)
+
+    if mapped_error is not None:
+        raise mapped_error from exc
 
 
 def parse_tool_arguments(raw_arguments: str | None) -> dict[str, Any]:
@@ -134,9 +165,10 @@ class GroqProvider:
                 model=self.model,
                 messages=conversation,
             )
-        except APIError as exc:
-            logger.warning("Groq API error: %s", exc)
-            raise to_llm_error(exc) from exc
+        except Exception as exc:
+            logger.warning("Groq request failed: %s", type(exc).__name__)
+            raise_if_llm_error(exc)
+            raise
 
         return response.choices[0].message.content or ""
 
@@ -166,13 +198,20 @@ class GroqProvider:
                     )
                     continue
 
-                logger.warning("Groq API error: %s", exc)
-                raise to_llm_error(exc) from exc
-            except APIError as exc:
-                logger.warning("Groq API error: %s", exc)
-                raise to_llm_error(exc) from exc
+                logger.warning(
+                    "Groq request failed: %s",
+                    type(exc).__name__,
+                )
+                raise_if_llm_error(exc)
+                raise
+            except Exception as exc:
+                logger.warning(
+                    "Groq request failed: %s",
+                    type(exc).__name__,
+                )
+                raise_if_llm_error(exc)
+                raise
 
-        # The loop always returns or raises. This is only a safeguard.
         raise LLMUnavailableError()
 
     async def chat_with_tools(
@@ -235,8 +274,6 @@ class GroqProvider:
                     round_no,
                     tool_calls[-1],
                 )
-
-                result: object
 
                 try:
                     result = await run_tool(tool_name, arguments)

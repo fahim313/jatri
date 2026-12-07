@@ -10,6 +10,7 @@ from app.core.exceptions.errors import (
     EmbeddingUnavailableError,
     ForbiddenError,
     LLMRateLimitError,
+    LLMTimeoutError,
     LLMUnavailableError,
     NotFoundError,
     UnauthorizedError,
@@ -64,20 +65,6 @@ def register_exception_handlers(app: FastAPI) -> None:
             },
         )
 
-    @app.exception_handler(LLMUnavailableError)
-    async def llm_unavailable(
-        _: Request,
-        exc: LLMUnavailableError,
-    ) -> JSONResponse:
-        logger.warning("LLM provider unavailable: %s", exc)
-
-        return JSONResponse(
-            status_code=503,
-            content={
-                "detail": "The assistant is unavailable. Try again later."
-            },
-        )
-
     @app.exception_handler(LLMRateLimitError)
     async def llm_rate_limited(
         _: Request,
@@ -99,6 +86,34 @@ def register_exception_handlers(app: FastAPI) -> None:
                 "detail": "The assistant is busy right now. Please try again later."
             },
             headers=headers,
+        )
+
+    @app.exception_handler(LLMTimeoutError)
+    async def llm_timeout(
+        _: Request,
+        exc: LLMTimeoutError,
+    ) -> JSONResponse:
+        logger.warning("LLM request timed out")
+
+        return JSONResponse(
+            status_code=504,
+            content={
+                "detail": "The assistant took too long to respond. Please try again."
+            },
+        )
+
+    @app.exception_handler(LLMUnavailableError)
+    async def llm_unavailable(
+        _: Request,
+        exc: LLMUnavailableError,
+    ) -> JSONResponse:
+        logger.warning("LLM provider unavailable: %s", exc)
+
+        return JSONResponse(
+            status_code=503,
+            content={
+                "detail": "The assistant is unavailable. Try again later."
+            },
         )
 
     @app.exception_handler(EmbeddingUnavailableError)

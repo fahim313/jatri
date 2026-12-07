@@ -61,6 +61,13 @@ class LLMRateLimitError(LLMUnavailableError):
         self.retry_after_seconds = retry_after_seconds
 
 
+class LLMTimeoutError(LLMUnavailableError):
+    """Raised when the LLM provider request times out."""
+
+    def __init__(self, message: str = "LLM provider request timed out"):
+        super().__init__(message)
+
+
 class EmbeddingUnavailableError(AppError):
     """Raised when the embedding provider is unavailable."""
 

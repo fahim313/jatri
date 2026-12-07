@@ -2,6 +2,7 @@ from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from app.integrations.llm.dependencies import get_router_model
+from app.integrations.llm.groq import raise_if_llm_error
 from app.modules.chat.services.routing_schemas import QuestionRoute
 
 ROUTER_SYSTEM_PROMPT = """
@@ -79,6 +80,10 @@ class QuestionRouter:
             ),
         ]
 
-        result = await self.model.ainvoke(messages)
+        try:
+            result = await self.model.ainvoke(messages)
+        except Exception as exc:
+            raise_if_llm_error(exc)
+            raise
 
         return QuestionRoute.model_validate(result)
