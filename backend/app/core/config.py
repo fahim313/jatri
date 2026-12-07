@@ -38,9 +38,9 @@ class Settings(BaseSettings):
     GROQ_ROUTER_MODEL: str
     GROQ_MODEL: str
 
-    GEMINI_API_KEY: SecretStr
-    GEMINI_EMBEDDING_MODEL: str
-    GEMINI_EMBEDDING_DIMENSION: int
+    JINA_API_KEY: SecretStr = SecretStr("")
+    EMBEDDING_MODEL: str = "jina-embeddings-v3"
+    EMBEDDING_DIMENSION: int = 768
 
     @property
     def DATABASE_URL(self) -> URL:

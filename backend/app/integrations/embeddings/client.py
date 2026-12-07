@@ -3,8 +3,7 @@ import logging
 import math
 from typing import Literal
 
-from google import genai
-from google.genai import errors, types
+import httpx
 
 from app.core.config import settings
 from app.core.exceptions.errors import EmbeddingUnavailableError
@@ -13,76 +12,62 @@ logger = logging.getLogger(__name__)
 
 EmbeddingTaskType = Literal["RETRIEVAL_DOCUMENT", "RETRIEVAL_QUERY"]
 
-SUPPORTED_TASK_TYPES = {"RETRIEVAL_DOCUMENT", "RETRIEVAL_QUERY"}
+JINA_URL = "https://api.jina.ai/v1/embeddings"
+TASK_MAP = {
+    "RETRIEVAL_DOCUMENT": "retrieval.passage",
+    "RETRIEVAL_QUERY": "retrieval.query",
+}
 
 BATCH_SIZE = 50
 MAX_ATTEMPTS = 3
 BASE_RETRY_DELAY_SECONDS = 1.0
 RETRYABLE_STATUS_CODES = {429, 500, 502, 503, 504}
-REQUEST_TIMEOUT_MS = 30_000
+REQUEST_TIMEOUT_SECONDS = 30.0
 
 
 def _normalize(vector: list[float]) -> list[float]:
-    """Normalize a vector to unit length."""
-    norm = math.sqrt(sum(value * value for value in vector))
-
+    norm = math.sqrt(sum(v * v for v in vector))
     if norm == 0:
         return vector
+    return [v / norm for v in vector]
 
-    return [value / norm for value in vector]
 
-
-class GeminiEmbeddingClient:
+class GeminiEmbeddingClient:  
     def __init__(self) -> None:
-        api_key = settings.GEMINI_API_KEY.get_secret_value()
-
+        api_key = settings.JINA_API_KEY.get_secret_value()
         if not api_key:
             raise EmbeddingUnavailableError()
 
-        self.client = genai.Client(
-            api_key=api_key,
-            http_options=types.HttpOptions(
-                timeout=REQUEST_TIMEOUT_MS,
-            ),
+        self.client = httpx.AsyncClient(
+            timeout=REQUEST_TIMEOUT_SECONDS,
+            headers={
+                "Authorization": f"Bearer {api_key}",
+                "Content-Type": "application/json",
+            },
         )
-        self.model = settings.GEMINI_EMBEDDING_MODEL
-        self.dimension = settings.GEMINI_EMBEDDING_DIMENSION
+        self.model = settings.EMBEDDING_MODEL
+        self.dimension = settings.EMBEDDING_DIMENSION
 
     async def embed_texts(
         self,
         texts: list[str],
         task_type: EmbeddingTaskType = "RETRIEVAL_DOCUMENT",
     ) -> list[list[float]]:
-        """Generate embeddings for multiple texts."""
         if not texts:
             return []
-
-        if task_type not in SUPPORTED_TASK_TYPES:
+        if task_type not in TASK_MAP:
             raise ValueError("Unsupported embedding task type.")
-
-        if any(not text.strip() for text in texts):
+        if any(not t.strip() for t in texts):
             raise ValueError("Input texts must not be empty.")
 
         embeddings: list[list[float]] = []
-
         for start in range(0, len(texts), BATCH_SIZE):
             batch = texts[start : start + BATCH_SIZE]
-
-            batch_embeddings = await self._embed_batch(
-                batch=batch,
-                task_type=task_type,
-            )
-
-            embeddings.extend(batch_embeddings)
+            embeddings.extend(await self._embed_batch(batch, task_type))
 
         if len(embeddings) != len(texts):
-            logger.error(
-                "Embedding count mismatch: expected %s, received %s.",
-                len(texts),
-                len(embeddings),
-            )
+            logger.error("Embedding count mismatch.")
             raise EmbeddingUnavailableError()
-
         return embeddings
 
     async def _embed_batch(
@@ -90,52 +75,39 @@ class GeminiEmbeddingClient:
         batch: list[str],
         task_type: EmbeddingTaskType,
     ) -> list[list[float]]:
-        """Generate embeddings for one batch with retry support."""
+        payload = {
+            "model": self.model,
+            "task": TASK_MAP[task_type],
+            "dimensions": self.dimension,
+            "normalized": True,
+            "input": batch,
+        }
+
         for attempt in range(1, MAX_ATTEMPTS + 1):
             try:
-                response = await self.client.aio.models.embed_content(
-                    model=self.model,
-                    contents=batch,
-                    config=types.EmbedContentConfig(
-                        task_type=task_type,
-                        output_dimensionality=self.dimension,
-                    ),
-                )
-
-                return self._parse_response(
-                    response=response,
-                    expected_count=len(batch),
-                )
+                response = await self.client.post(JINA_URL, json=payload)
+                response.raise_for_status()
+                return self._parse_response(response.json(), len(batch))
 
             except EmbeddingUnavailableError:
                 raise
 
-            except errors.APIError as exc:
-                is_retryable = exc.code in RETRYABLE_STATUS_CODES
-
-                if not is_retryable or attempt == MAX_ATTEMPTS:
+            except httpx.HTTPStatusError as exc:
+                code = exc.response.status_code
+                if code not in RETRYABLE_STATUS_CODES or attempt == MAX_ATTEMPTS:
                     logger.exception(
-                        "Embedding API request failed with status %s.",
-                        exc.code,
+                        "Embedding API failed with status %s: %s",
+                        code,
+                        exc.response.text[:300],
                     )
                     raise EmbeddingUnavailableError() from exc
+                await self._wait_before_retry(attempt, f"status {code}")
 
-                await self._wait_before_retry(
-                    attempt=attempt,
-                    reason=f"status {exc.code}",
-                )
-
-            except (TimeoutError, ConnectionError) as exc:
+            except (httpx.TimeoutException, httpx.TransportError) as exc:
                 if attempt == MAX_ATTEMPTS:
-                    logger.exception(
-                        "Embedding request timed out or connection failed."
-                    )
+                    logger.exception("Embedding request timed out or connection failed.")
                     raise EmbeddingUnavailableError() from exc
-
-                await self._wait_before_retry(
-                    attempt=attempt,
-                    reason=type(exc).__name__,
-                )
+                await self._wait_before_retry(attempt, type(exc).__name__)
 
             except Exception as exc:
                 logger.exception("Embedding generation failed.")
@@ -143,85 +115,44 @@ class GeminiEmbeddingClient:
 
         raise EmbeddingUnavailableError()
 
-    def _parse_response(
-        self,
-        response: types.EmbedContentResponse,
-        expected_count: int,
-    ) -> list[list[float]]:
-        """Validate the API response and return normalized vectors."""
-        if not response.embeddings:
-            logger.error("Embedding response contained no embeddings.")
-            raise EmbeddingUnavailableError()
-
-        if len(response.embeddings) != expected_count:
+    def _parse_response(self, data: dict, expected_count: int) -> list[list[float]]:
+        items = data.get("data") or []
+        if len(items) != expected_count:
             logger.error(
                 "Embedding batch size mismatch: expected %s, received %s.",
                 expected_count,
-                len(response.embeddings),
+                len(items),
             )
             raise EmbeddingUnavailableError()
 
+        items = sorted(items, key=lambda x: x.get("index", 0))
         vectors: list[list[float]] = []
 
-        for item in response.embeddings:
-            if item.values is None:
-                logger.error("Embedding response contained empty values.")
-                raise EmbeddingUnavailableError()
-
-            if len(item.values) != self.dimension:
+        for item in items:
+            vector = item.get("embedding")
+            if not vector or len(vector) != self.dimension:
                 logger.error(
-                    "Unexpected embedding dimension: expected %s, received %s.",
-                    self.dimension,
-                    len(item.values),
+                    "Unexpected embedding dimension: expected %s.", self.dimension
                 )
                 raise EmbeddingUnavailableError()
-
-            vector = list(item.values)
-
-            if not all(math.isfinite(value) for value in vector):
+            if not all(math.isfinite(v) for v in vector):
                 logger.error("Embedding response contained non-finite values.")
                 raise EmbeddingUnavailableError()
-
-            vectors.append(_normalize(vector))
+            vectors.append(_normalize(list(vector)))
 
         return vectors
 
     @staticmethod
-    async def _wait_before_retry(
-        attempt: int,
-        reason: str,
-    ) -> None:
+    async def _wait_before_retry(attempt: int, reason: str) -> None:
         delay = BASE_RETRY_DELAY_SECONDS * (2 ** (attempt - 1))
-
         logger.warning(
-            "Embedding request failed (%s). Retrying in %.1f seconds "
-            "(attempt %s/%s).",
-            reason,
-            delay,
-            attempt,
-            MAX_ATTEMPTS,
+            "Embedding request failed (%s). Retrying in %.1f s (%s/%s).",
+            reason, delay, attempt, MAX_ATTEMPTS,
         )
-
         await asyncio.sleep(delay)
 
-    async def embed_documents(
-        self,
-        texts: list[str],
-    ) -> list[list[float]]:
-        """Generate embeddings for document chunks."""
-        return await self.embed_texts(
-            texts=texts,
-            task_type="RETRIEVAL_DOCUMENT",
-        )
+    async def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        return await self.embed_texts(texts, "RETRIEVAL_DOCUMENT")
 
-    async def embed_query(
-        self,
-        text: str,
-    ) -> list[float]:
-        """Generate an embedding for a search query."""
-        embeddings = await self.embed_texts(
-            texts=[text],
-            task_type="RETRIEVAL_QUERY",
-        )
-
-        return embeddings[0]
+    async def embed_query(self, text: str) -> list[float]:
+        return (await self.embed_texts([text], "RETRIEVAL_QUERY"))[0]
