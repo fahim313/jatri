@@ -129,11 +129,11 @@ flowchart TB
         RAG["RAG Service<br/>(Hybrid Search)"]
     end
 
-    subgraph MCPSERVICE["MCP Server - Render"]
-        MCP["MCP Server<br/>3 Tools, 1 Resource, 1 Prompt<br/>HTTP /mcp and stdio"]
+    subgraph MCPSERVICE["MCP Server - separate process, port 8765"]
+        MCP["MCP Server<br/>3 tools, 1 resource, 1 prompt<br/>HTTP /mcp and stdio"]
     end
 
-    REDIS[("Redis<br/>Rate Limiting")]
+    REDIS[("Redis<br/>Rate limiting")]
 
     subgraph DATABASE["Supabase"]
         PG[("PostgreSQL")]
@@ -162,7 +162,6 @@ flowchart TB
     API --> JOB
     API --> DOC
     API --> CHAT_MODULE
-
     CORE --> REDIS
 
     AUTH --> PG
@@ -173,10 +172,8 @@ flowchart TB
 
     CHAT_MODULE --> ROUTER
     CHAT_MODULE --> AGENT
-
     ROUTER <--> GROQ
     AGENT <--> GROQ
-
     AGENT --> AGENCY
     AGENT --> JOB
     AGENT --> RAG
@@ -207,24 +204,21 @@ The agent decides whether a database-backed tool is needed. If a tool is called,
 flowchart TD
     Q["User Question"] --> H["Load Last 6 Messages"]
     H --> R["Question Router"]
-    R --> M{"Migration Question?"}
+    R --> M{"Migration question?"}
 
     M -->|"Yes"| S["Search Approved Documents<br/>(Hybrid Search)"]
-    M -->|"No"| A["Groq LLM Agent"]
+    M -->|"No"| A
+    S --> A["Groq LLM Agent"]
 
-    S --> A
-
-    A --> T{"Needs a Tool?"}
-
+    A --> T{"Needs a tool?"}
     T -->|"Yes"| TOOL["Agency / Job Tool"]
     TOOL --> DB[("PostgreSQL")]
-    TOOL -->|"Tool Result"| A
+    TOOL -->|"result"| A
 
-    T -->|"No"| ANS["LLM Generates Final Answer"]
-
+    T -->|"No"| ANS["LLM writes the Final Answer"]
     ANS --> SAVE["Save Messages & References"]
-    SAVE --> U["API Response to User"]
-```
+    SAVE --> U["Response to User"]
+``` 
 
 ### Question Categories
 
@@ -407,7 +401,7 @@ erDiagram
     USERS |o--o{ DOCUMENTS : reviews
     CONVERSATIONS ||--o{ MESSAGES : contains
     DOCUMENTS ||--o{ DOCUMENT_CHUNKS : contains
-```
+``` 
 
 ---
 
