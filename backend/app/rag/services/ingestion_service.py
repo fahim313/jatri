@@ -1,4 +1,4 @@
-from app.integrations.embeddings.client import GeminiEmbeddingClient
+from app.integrations.embeddings.client import EmbeddingClient
 from app.modules.documents.services.chunking_service import (
     TextChunk,
     chunk_extracted_pages,
@@ -12,9 +12,9 @@ from app.rag.schemas import IngestedChunk
 class IngestionService:
     def __init__(
         self,
-        embedding_client: GeminiEmbeddingClient,
+        embedding_client: EmbeddingClient,
     ) -> None:
-        self.embedding_client: GeminiEmbeddingClient = embedding_client
+        self.embedding_client: EmbeddingClient = embedding_client
 
     async def ingest(
         self,

@@ -32,7 +32,7 @@ def _normalize(vector: list[float]) -> list[float]:
     return [v / norm for v in vector]
 
 
-class GeminiEmbeddingClient:  
+class EmbeddingClient:
     def __init__(self) -> None:
         api_key = settings.JINA_API_KEY.get_secret_value()
         if not api_key:
@@ -105,7 +105,9 @@ class GeminiEmbeddingClient:
 
             except (httpx.TimeoutException, httpx.TransportError) as exc:
                 if attempt == MAX_ATTEMPTS:
-                    logger.exception("Embedding request timed out or connection failed.")
+                    logger.exception(
+                        "Embedding request timed out or connection failed."
+                    )
                     raise EmbeddingUnavailableError() from exc
                 await self._wait_before_retry(attempt, type(exc).__name__)
 
@@ -147,7 +149,10 @@ class GeminiEmbeddingClient:
         delay = BASE_RETRY_DELAY_SECONDS * (2 ** (attempt - 1))
         logger.warning(
             "Embedding request failed (%s). Retrying in %.1f s (%s/%s).",
-            reason, delay, attempt, MAX_ATTEMPTS,
+            reason,
+            delay,
+            attempt,
+            MAX_ATTEMPTS,
         )
         await asyncio.sleep(delay)
 

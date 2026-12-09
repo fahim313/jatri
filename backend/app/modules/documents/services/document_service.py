@@ -7,7 +7,7 @@ from fastapi import UploadFile
 from pypdf import PdfReader
 
 from app.core.exceptions.errors import ConflictError, NotFoundError
-from app.integrations.embeddings.client import GeminiEmbeddingClient
+from app.integrations.embeddings.client import EmbeddingClient
 from app.modules.documents.models.document import Document
 from app.modules.documents.repositories.document_chunk_repository import (
     DocumentChunkRepository,
@@ -40,7 +40,7 @@ class DocumentService:
         self,
         document_repository: DocumentRepository,
         chunk_repository: DocumentChunkRepository,
-        embedding_client: GeminiEmbeddingClient,
+        embedding_client: EmbeddingClient,
     ):
         self.document_repository = document_repository
         self.chunk_repository = chunk_repository

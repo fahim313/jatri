@@ -3,15 +3,15 @@ from typing import Annotated
 
 from fastapi import Depends
 
-from app.integrations.embeddings.client import GeminiEmbeddingClient
+from app.integrations.embeddings.client import EmbeddingClient
 
 
 @lru_cache
-def get_embedding_client() -> GeminiEmbeddingClient:
-    return GeminiEmbeddingClient()
+def get_embedding_client() -> EmbeddingClient:
+    return EmbeddingClient()
 
 
 EmbeddingDep = Annotated[
-    GeminiEmbeddingClient,
+    EmbeddingClient,
     Depends(get_embedding_client),
 ]

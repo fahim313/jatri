@@ -1,8 +1,10 @@
 # Jatri — AI-Powered Migration Assistant for Bangladesh
 
-Jatri is an AI-powered multilingual migration assistant designed to help Bangladeshi migrant workers access reliable information about recruiting agencies, overseas job opportunities, and migration-related rules and documents.
+Jatri is an AI-powered multilingual migration assistant designed to help Bangladeshi migrant workers access information about recruiting agencies, overseas job opportunities, and migration-related rules and documents.
 
-Users can interact with Jatri in Bangla, Banglish, or English through a conversational AI interface instead of searching across multiple websites and documents.
+Instead of searching across multiple websites and documents, users can interact with Jatri through a conversational AI interface in **Bangla, Banglish, or English**.
+
+Jatri combines AI agents, Retrieval-Augmented Generation (RAG), database-backed tools, and the Model Context Protocol (MCP) to make migration-related information easier to access.
 
 ---
 
@@ -10,11 +12,14 @@ Users can interact with Jatri in Bangla, Banglish, or English through a conversa
 
 | Resource | Link |
 |---|---|
-| Live Application | https://jatri-psi.vercel.app |
-| Backend API | https://jatri-api.onrender.com |
-| Swagger Documentation | https://jatri-api.onrender.com/docs |
-| GitHub Repository | https://github.com/fahim313/jatri |
-| Project Demo Video | [Add Google Drive Video Link] |
+| Live Application | [Jatri](https://jatri-psi.vercel.app) |
+| Backend API | [FastAPI Backend](https://jatri-api.onrender.com) |
+| API Documentation | [Swagger UI](https://jatri-api.onrender.com/docs) |
+| MCP Server | [MCP HTTP Endpoint](https://jatri-mcp.onrender.com/mcp) |
+| GitHub Repository | [fahim313/jatri](https://github.com/fahim313/jatri) |
+| Project Demo | Add Google Drive Demo Video Link |
+
+> **Note:** The backend and MCP server run on Render's free tier. After a period of inactivity, the first request may take some time because the services need to wake up.
 
 ---
 
@@ -24,13 +29,13 @@ Bangladeshi migrant workers often need to collect information from multiple sour
 
 Some common challenges include:
 
-- Finding and verifying recruiting agency information.
-- Discovering available overseas job opportunities.
+- Finding and checking recruiting agency information.
+- Discovering overseas job opportunities.
 - Understanding migration rules, requirements, and necessary documents.
 - Accessing information written in complex or unfamiliar language.
 - Navigating multiple websites and government documents to find relevant answers.
 
-Jatri aims to make this information easier to access through a unified conversational interface.
+Jatri aims to simplify this process by bringing essential migration-related information into a single conversational platform.
 
 ## Proposed Solution
 
@@ -38,8 +43,8 @@ Jatri provides a centralized AI-powered platform where users can:
 
 1. Search for recruiting agencies and review their available information.
 2. Explore published overseas job offers.
-3. Ask migration-related questions and receive answers grounded in uploaded reference documents.
-4. Interact with an AI assistant in Bangla, Banglish, or English.
+3. Ask migration-related questions and receive answers based on approved reference documents.
+4. Communicate with an AI assistant in Bangla, Banglish, or English.
 
 Administrators can manage agency records, job offers, and migration documents through a dedicated dashboard.
 
@@ -50,43 +55,59 @@ Administrators can manage agency records, job offers, and migration documents th
 ### User Features
 
 - User registration and login.
-- User dashboard.
-- AI-powered conversational assistant.
-- Multilingual interaction: Bangla, Banglish, and English.
+- Personalized user dashboard.
+- AI-powered chat assistant with saved conversation history.
+- Multilingual interaction in Bangla, Banglish, and English.
 - Recruiting agency search.
-- Published job offer search.
+- Published overseas job search.
 - Migration-related question answering using RAG.
-- Conversation-based interaction.
+- Document references displayed with relevant answers.
 
 ### Admin Features
 
 - Admin authentication and role-based access.
-- Admin dashboard.
-- Agency management.
-- Job offer management.
-- Migration document management.
-- Document processing for the RAG knowledge base.
+- Dedicated admin dashboard.
+- Agency management: create, list, search, update, and delete.
+- Job offer management: create, list, filter, update, publish, unpublish, expire, and delete.
+- Migration document management: PDF upload, review, approval, rejection with a reason, and deletion.
+- Automatic document processing for the RAG knowledge base.
 
 ### AI Features
 
-- LangGraph-based AI agent.
-- Question routing.
-- Database-backed agency verification tool.
-- Database-backed job search tool.
-- Retrieval-Augmented Generation (RAG).
-- Vector similarity search using pgvector.
-- MCP server integration.
+- **Question Router:** Uses a separate LLM call to classify questions into migration, agency, job, and general categories.
+- **LangGraph Agent:** Builds an agent for the selected question categories and available capabilities.
+- **Agency Verification Tool:** Checks agency records using an RL number or agency name.
+- **Job Search Tool:** Searches published overseas job offers.
+- **Retrieval-Augmented Generation (RAG):** Retrieves relevant information from approved migration documents.
+- **Hybrid Search:** Combines pgvector similarity search and PostgreSQL full-text search.
+- **Reciprocal Rank Fusion (RRF):** Combines search results and selects the most relevant document chunks.
+- **Grounded Responses:** For migration questions, the assistant uses retrieved document context and reports when relevant information is unavailable.
+- **MCP Integration:** Exposes the same database-backed tools through an MCP server, along with a resource and a prompt.
+
+### Platform Features
+
+- JWT-based authentication.
+- Argon2 password hashing.
+- Role-based authorization.
+- Redis-backed rate limiting.
+- Centralized error handling.
+- Consistent API response status codes.
+- Safe handling of LLM and embedding provider failures.
+- Docker-based local development and deployment.
 
 ---
 
 ## System Architecture
 
-The following diagram illustrates the major components and their interactions.
+The following diagram illustrates Jatri's major components and how they interact.
+
+The MCP server runs as a separate service on Render and as a separate Docker Compose service locally. It reuses the same agent tools, services, and database as the backend API.
 
 ```mermaid
 flowchart TB
     USER["User"]
     ADMIN["Admin"]
+    MCPCLIENT["MCP Client<br/>(MCP Inspector, Claude Desktop, etc.)"]
 
     subgraph FRONTEND["Frontend - Vercel"]
         REACT["React + Vite"]
@@ -95,18 +116,24 @@ flowchart TB
         CHAT["AI Chat Interface"]
     end
 
-    subgraph BACKEND["Backend - Render"]
+    subgraph BACKEND["Backend API - Render"]
         API["FastAPI - /api/v1"]
-        CORE["Core: Config, JWT, Dependencies"]
+        CORE["Core: Config, JWT, Dependencies,<br/>Error Handlers, Rate Limiter"]
         AUTH["Auth Module"]
         AGENCY["Agency Module"]
         JOB["Job Module"]
         DOC["Document Module"]
         CHAT_MODULE["Chat Module"]
+        ROUTER["Question Router"]
         AGENT["LangGraph Agent"]
-        RAG["RAG Service"]
-        MCP["MCP Server"]
+        RAG["RAG Service<br/>(Hybrid Search)"]
     end
+
+    subgraph MCPSERVICE["MCP Server - Render"]
+        MCP["MCP Server<br/>3 Tools, 1 Resource, 1 Prompt<br/>HTTP /mcp and stdio"]
+    end
+
+    REDIS[("Redis<br/>Rate Limiting")]
 
     subgraph DATABASE["Supabase"]
         PG[("PostgreSQL")]
@@ -115,7 +142,7 @@ flowchart TB
 
     subgraph AI["External AI Services"]
         GROQ["Groq LLM"]
-        GEMINI["Gemini Embedding API"]
+        JINA["Jina Embedding API"]
     end
 
     USER --> REACT
@@ -135,7 +162,8 @@ flowchart TB
     API --> JOB
     API --> DOC
     API --> CHAT_MODULE
-    API --> MCP
+
+    CORE --> REDIS
 
     AUTH --> PG
     AGENCY --> PG
@@ -143,90 +171,154 @@ flowchart TB
     DOC --> PG
     CHAT_MODULE --> PG
 
+    CHAT_MODULE --> ROUTER
     CHAT_MODULE --> AGENT
+
+    ROUTER <--> GROQ
     AGENT <--> GROQ
+
     AGENT --> AGENCY
     AGENT --> JOB
     AGENT --> RAG
 
-    DOC --> GEMINI
-    DOC --> PG
+    DOC --> JINA
+    RAG --> JINA
     RAG --> PG
-    RAG --> GROQ
 
     PG --- VECTOR
 
+    MCPCLIENT --> MCP
     MCP --> AGENCY
     MCP --> JOB
+    MCP --> RAG
 ```
 
 ---
 
 ## AI Workflow
 
-Jatri routes user questions to the appropriate information source based on the question category.
+For every chat message, Jatri loads the last six messages from the conversation to provide context.
+
+The question router classifies the user's question. For migration-related questions, Jatri performs document retrieval before passing the context to the LangGraph agent.
+
+The agent decides whether a database-backed tool is needed. If a tool is called, its result is returned to the agent, which can decide whether another tool call is necessary. When no further tool call is requested, the agent's response becomes the final answer.
 
 ```mermaid
 flowchart TD
-    Q["User Question"] --> ROUTE["Question Routing"]
+    Q["User Question"] --> H["Load Last 6 Messages"]
+    H --> R["Question Router"]
+    R --> M{"Migration Question?"}
 
-    ROUTE -->|"Agency Question"| AT["Verify Agency Tool"]
-    ROUTE -->|"Job Question"| JT["Search Jobs Tool"]
-    ROUTE -->|"Migration Question"| RAG["RAG Service"]
-    ROUTE -->|"General Question"| LLM["Groq LLM"]
+    M -->|"Yes"| S["Search Approved Documents<br/>(Hybrid Search)"]
+    M -->|"No"| A["Groq LLM Agent"]
 
-    AT --> DB[("PostgreSQL")]
-    JT --> DB
-    RAG --> VECTOR[("pgvector")]
+    S --> A
 
-    DB --> RESULT["Retrieved Information"]
-    VECTOR --> RESULT
+    A --> T{"Needs a Tool?"}
 
-    RESULT --> RESPONSE["Generate Response"]
-    LLM --> RESPONSE
-    RESPONSE --> USER["User"]
+    T -->|"Yes"| TOOL["Agency / Job Tool"]
+    TOOL --> DB[("PostgreSQL")]
+    TOOL -->|"Tool Result"| A
+
+    T -->|"No"| ANS["LLM Generates Final Answer"]
+
+    ANS --> SAVE["Save Messages & References"]
+    SAVE --> U["API Response to User"]
 ```
+
+### Question Categories
+
+| Category | How Jatri Handles It |
+|---|---|
+| Migration | Searches approved migration documents using hybrid search. The LLM answers using retrieved context and reports when relevant information is unavailable. |
+| Agency | The agent can call `verify_agency` to search by RL number or agency name. Results include available license status, expiry information, and data freshness. |
+| Job | The agent can call `search_jobs` to search published job offers by keyword and country. |
+| General | The agent responds directly without using agency or job tools. |
+
+A question can belong to multiple categories. For example, a question about an agency's legal requirements may require both agency information and migration-document retrieval.
 
 ### RAG Document Processing
 
-**Document ingestion:**
+#### 1. Document Ingestion
+
+When an administrator uploads a PDF through the Admin Dashboard, Jatri processes it through the following pipeline:
 
 ```text
-PDF Document
-     |
-     v
-PDF Text Extraction
-     |
-     v
+Admin PDF Upload
+       |
+       v
+PDF Text Extraction (pypdf)
+       |
+       v
 Text Chunking
-     |
-     v
-Gemini Embedding API
-     |
-     v
+       |
+       v
+Jina Embedding API
+       |
+       v
 PostgreSQL + pgvector
+       |
+       v
+Document Status: Pending
+       |
+       v
+Admin Review
+       |
+       +-------> Approved
+       |
+       +-------> Rejected
 ```
 
-**Question answering:**
+Only chunks belonging to **Approved** documents are used for migration-related question answering.
+
+#### 2. Question Answering
+
+When a user asks a migration-related question, Jatri performs hybrid retrieval:
 
 ```text
 User Question
-     |
-     v
-Generate Query Embedding
-     |
-     v
-Vector Similarity Search
-     |
-     v
-Retrieve Relevant Chunks
-     |
-     v
-Groq LLM
-     |
-     v
-Context-Based Answer
+       |
+       v
+Generate Query Embedding (Jina)
+       |
+       +-----------------------------+
+       |                             |
+       v                             v
+Vector Similarity Search      Full-Text Search
+(pgvector)                    (PostgreSQL tsvector)
+       |                             |
+       +--------------+--------------+
+                      |
+                      v
+          Reciprocal Rank Fusion
+                      |
+                      v
+             Top 5 Chunks
+                      |
+                      v
+              Context Builder
+                      |
+                      v
+                 Groq LLM
+                      |
+                      v
+           Context-Grounded Answer
 ```
+
+The assistant uses the retrieved document context to answer migration questions. If no relevant information is found, it reports that the available documents do not contain a suitable answer.
+
+---
+
+## Data Flows
+
+| Process | Data Flow |
+|---|---|
+| API | Client → Controller → Dependencies → Service → Repository → PostgreSQL → Pydantic Response |
+| Chat | Chat Controller → Chat Service → Question Router → LangGraph Agent → Groq → Tools (if needed) → Final Answer |
+| RAG Ingestion | PDF Upload → Text Extraction → Chunking → Embedding → PostgreSQL + pgvector → Admin Approval |
+| RAG Retrieval | Question → Query Embedding → Hybrid Search → Context Builder → LLM Answer |
+| MCP | MCP Client → HTTP `/mcp` or stdio → Tool / Resource / Prompt → Shared Services and Tools → Database |
+| Authentication | Registration → Argon2 Hashing → Login → JWT Issuance → Token Validation on Protected Requests |
 
 ---
 
@@ -234,21 +326,23 @@ Context-Based Answer
 
 Jatri uses PostgreSQL for structured application data and pgvector for storing document embeddings.
 
-The database consists of seven entities:
+The database contains seven main entities:
 
-- **Users:** Stores user account information, authentication credentials, and roles.
-- **Agencies:** Stores recruiting agency information, license details, and verification records.
-- **Job Offers:** Stores overseas job information, salary, requirements, vacancies, and application deadlines.
-- **Documents:** Stores migration-related documents, source information, review status, and file metadata.
-- **Document Chunks:** Stores extracted document chunks, page information, full-text search vectors, and vector embeddings.
-- **Conversations:** Stores user chat conversations and conversation metadata.
-- **Messages:** Stores individual messages, including their roles, content, and additional response data.
+| Entity | Description |
+|---|---|
+| Users | User account information, authentication credentials, and roles. |
+| Agencies | Recruiting agency information, license details, and verification records. |
+| Job Offers | Overseas job information, salary, requirements, vacancies, and application deadlines. |
+| Documents | Migration documents, source information, review status, and file metadata. |
+| Document Chunks | Extracted document text, page information, chunk indexes, full-text search vectors, and embeddings. |
+| Conversations | User chat conversations and conversation metadata. |
+| Messages | Individual messages, including roles, content, and additional response data such as sources, jobs, and agencies. |
 
 The database schema is managed using SQLAlchemy ORM and Alembic migrations.
 
 ### Database ER Diagram
 
-The following diagram illustrates the database entities, primary keys, foreign keys, and relationships.
+The following diagram shows the main database entities, primary keys, foreign keys, and relationships. Only key columns are included.
 
 ```mermaid
 erDiagram
@@ -321,21 +415,24 @@ erDiagram
 
 | Category | Technologies |
 |---|---|
-| Frontend | React, Vite |
-| Backend | Python, FastAPI |
+| Frontend | React, Vite, Tailwind CSS |
+| Backend | Python 3.13, FastAPI |
 | Database | PostgreSQL, Supabase |
-| ORM | SQLAlchemy |
-| Database Migration | Alembic |
-| Authentication | JWT, Password Hashing |
-| AI Agent | LangGraph |
+| ORM | SQLAlchemy (Async) |
+| Database Migrations | Alembic |
+| Authentication | JWT, Argon2 |
+| AI Agent Framework | LangGraph |
 | LLM Provider | Groq |
-| Embedding Model | Google Gemini `gemini-embedding-001` |
+| Embedding Model | Jina AI `jina-embeddings-v3` (768 dimensions) |
 | Vector Search | pgvector |
+| Keyword Search | PostgreSQL Full-Text Search (`tsvector`) |
+| PDF Processing | pypdf |
+| Rate Limiting | Redis |
 | AI Integration | LangChain, MCP |
 | Containerization | Docker, Docker Compose |
 | Package Management | uv |
 | Frontend Deployment | Vercel |
-| Backend Deployment | Render |
+| Backend and MCP Deployment | Render |
 
 ---
 
@@ -346,33 +443,51 @@ jatri/
 │
 ├── backend/
 │   ├── app/
-│   │   ├── core/
-│   │   ├── db/
-│   │   ├── integrations/
+│   │   ├── agents/          # LangGraph agent and tools
+│   │   ├── api/             # API v1 router
+│   │   ├── core/            # Config, security, errors, rate limiting
+│   │   ├── db/              # Database session and base models
+│   │   ├── integrations/    # Groq LLM and Jina embedding clients
+│   │   ├── mcp/             # MCP server, tools, resource, and prompt
 │   │   ├── modules/
 │   │   │   ├── auth/
 │   │   │   ├── agencies/
 │   │   │   ├── jobs/
 │   │   │   ├── documents/
 │   │   │   └── chat/
+│   │   ├── rag/             # Retrieval and context building
 │   │   └── main.py
 │   │
-│   ├── alembic/
-│   ├── scripts/
+│   ├── alembic/             # Database migrations
+│   ├── scripts/             # Admin creation and seed scripts
 │   ├── Dockerfile
 │   └── pyproject.toml
 │
 ├── frontend/
 │   ├── src/
+│   ├── nginx.conf
+│   ├── Dockerfile
 │   └── package.json
 │
+├── .env.example
 ├── docker-compose.yml
 └── README.md
 ```
 
+Each feature module under `backend/app/modules/` follows a layered structure:
+
+- **Controllers:** Handle HTTP requests and responses.
+- **Services:** Contain business logic.
+- **Repositories:** Handle database queries.
+- **Schemas:** Define request and response validation.
+- **Models:** Define database entities.
+- **Dependencies:** Provide reusable dependencies.
+
 ---
 
 ## Getting Started
+
+Follow these steps to run Jatri locally.
 
 ### Prerequisites
 
@@ -380,10 +495,11 @@ jatri/
 - uv
 - Docker Desktop
 - Git
-- Node.js and npm
-- PostgreSQL with pgvector support, or a configured Supabase database
+- Node.js and npm (only if running the frontend without Docker)
 - Groq API key
-- Google Gemini API key
+- Jina AI API key
+
+Docker Compose provides the local PostgreSQL database with pgvector and Redis services. You can also configure the backend to use a Supabase PostgreSQL database.
 
 ### 1. Clone the Repository
 
@@ -394,73 +510,114 @@ cd jatri
 
 ### 2. Configure Environment Variables
 
-Navigate to the backend directory:
+Create a `.env` file in the project root, next to `docker-compose.yml`.
+
+**Windows PowerShell:**
 
 ```powershell
-cd backend
 Copy-Item .env.example .env
 ```
 
-Configure the required values in `backend/.env`.
-
-Important configuration categories include:
-
-- Application settings.
-- Database connection.
-- JWT secret and token expiry.
-- Admin seed email.
-- Groq API credentials and model configuration.
-- Gemini API credentials and embedding configuration.
-
-Never commit `.env` files or API credentials to Git.
-
-### 3. Start the Backend Services
-
-Return to the project root:
+**macOS / Linux:**
 
 ```bash
-cd ..
+cp .env.example .env
+```
+
+Update the values in `.env`:
+
+| Variable | Description |
+|---|---|
+| `APP_NAME`, `APP_ENV`, `API_V1_PREFIX` | Application configuration |
+| `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `DB_HOST`, `DB_PORT` | PostgreSQL connection settings |
+| `REDIS_URL` | Redis connection used for rate limiting |
+| `SECRET_KEY` | Secret used to sign JWT tokens |
+| `ACCESS_TOKEN_EXPIRE_MINUTES` | JWT access token lifetime (default: 30 minutes) |
+| `SEED_ADMIN_EMAIL` | Email address allowed to become the admin account |
+| `GROQ_API_KEY` | Groq API key |
+| `GROQ_ROUTER_MODEL`, `GROQ_MODEL` | Router and answer model configuration |
+| `JINA_API_KEY` | Jina AI API key |
+| `EMBEDDING_MODEL`, `EMBEDDING_DIMENSION` | Embedding configuration (`jina-embeddings-v3`, `768`) |
+
+> **Security:** Never commit your `.env` file, database credentials, JWT secret, or API keys to Git. The backend requires the necessary secrets to start.
+
+### 3. Start the Services
+
+```bash
 docker compose up --build -d
 ```
 
-This starts the services configured in Docker Compose.
+The following services will be available:
+
+| Service | Local URL |
+|---|---|
+| Frontend | http://localhost:3000 |
+| Backend API | http://localhost:8101 |
+| Swagger UI | http://localhost:8101/docs |
+| MCP Server | http://localhost:8765/mcp |
+| PostgreSQL + pgvector | `localhost:5433` |
+
+Docker Compose starts PostgreSQL, Redis, the backend API, the MCP server, and the frontend.
+
+Jina AI provides embeddings through its external API, so a separate embedding container is not required.
 
 ### 4. Run Database Migrations
 
-Navigate back to the backend directory:
-
 ```bash
 cd backend
+uv sync
 uv run python -m alembic upgrade head
 ```
 
-### 5. Start the Backend API
+### 5. Create the Admin Account
 
-If the API is not already running through Docker Compose, start it using the project's local development command.
-
-API documentation:
-
-```text
-http://localhost:8001/docs
-```
-
-### 6. Start the Frontend
-
-Navigate to the frontend directory:
+The admin email must match the `SEED_ADMIN_EMAIL` value configured in the root `.env` file.
 
 ```bash
-cd ../frontend
+uv run python -m scripts.create_admin
+```
+
+### 6. Seed Demo Data
+
+Run the following commands to add sample agency and job records:
+
+```bash
+uv run python -m scripts.seed_agencies
+uv run python -m scripts.seed_jobs
+```
+
+### 7. Add Migration Documents to the RAG Knowledge Base
+
+1. Log in using an admin account.
+2. Open **Documents** in the Admin Dashboard.
+3. Upload a migration-related PDF.
+4. Jatri extracts the text, splits it into chunks, generates embeddings, and stores them in pgvector.
+5. Review the uploaded document and approve it.
+
+Only approved documents are used by the RAG system.
+
+The same process is available through the API:
+
+- `POST /api/v1/documents/`
+- `PATCH /api/v1/documents/{id}/review`
+
+### 8. Run the Frontend Separately (Optional)
+
+If you are not using Docker to run the frontend:
+
+```bash
+cd frontend
 npm install
 npm run dev
 ```
 
-Configure the frontend API base URL in the frontend environment file:
+Configure the frontend API base URL in its environment file:
 
 ```env
-VITE_API_BASE_URL=http://localhost:8001/api/v1
+VITE_API_BASE_URL=http://localhost:8101/api/v1
 ```
 
-The frontend and backend ports should match the local configuration.
+When using Docker Compose, the frontend is already available at [http://localhost:3000](http://localhost:3000).
 
 ---
 
@@ -468,55 +625,200 @@ The frontend and backend ports should match the local configuration.
 
 Interactive API documentation is available through Swagger UI.
 
-**Live Swagger:** https://jatri-api.onrender.com/docs
+**Live Swagger:** [https://jatri-api.onrender.com/docs](https://jatri-api.onrender.com/docs)
 
-The API is organized under the `/api/v1` prefix.
+All API endpoints use the `/api/v1` prefix.
 
-| Module | Responsibility |
-|---|---|
-| Auth | Registration, login, and authentication |
-| Agencies | Agency records and search |
-| Jobs | Job offer management and search |
-| Documents | Migration document management and processing |
-| Chat | Conversational AI assistant |
+### Authentication
 
-Use Swagger UI to inspect the implemented routes, request schemas, response schemas, and authentication requirements.
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| POST | `/auth/register` | Public | Register a new user (`201`) |
+| POST | `/auth/login` | Public | Authenticate and receive a JWT |
+| GET | `/auth/me` | Logged in | Get the current user and role |
 
-### Example: Chat Request
+### Agencies
 
-```http
-POST /api/v1/chat/
-Content-Type: application/json
-Authorization: Bearer YOUR_ACCESS_TOKEN
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| POST | `/agencies/` | Admin | Create an agency (`201`) |
+| GET | `/agencies/?search=` | Public | List and search agencies |
+| GET | `/agencies/{id}` | Public | Get an agency |
+| PATCH | `/agencies/{id}` | Admin | Update an agency |
+| DELETE | `/agencies/{id}` | Admin | Delete an agency (`204`) |
+
+### Jobs
+
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| GET | `/public/jobs/?search=&country=` | Public | List published jobs |
+| GET | `/public/jobs/{id}` | Public | Get a published job |
+| POST | `/jobs/` | Admin | Create a job offer (`201`) |
+| GET | `/jobs/?search=&country=&status=` | Admin | List jobs, including drafts |
+| GET | `/jobs/{id}` | Admin | Get a job |
+| PATCH | `/jobs/{id}` | Admin | Update a job |
+| PATCH | `/jobs/{id}/publish` | Admin | Publish a job |
+| PATCH | `/jobs/{id}/unpublish` | Admin | Move a job back to draft |
+| PATCH | `/jobs/{id}/expire` | Admin | Mark a job as expired |
+| DELETE | `/jobs/{id}` | Admin | Delete a job (`204`) |
+
+### Documents
+
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| POST | `/documents/` | Admin | Upload and process a PDF |
+| GET | `/documents/` | Admin | List documents |
+| GET | `/documents/{id}` | Admin | Get a document |
+| PATCH | `/documents/{id}/review` | Admin | Approve or reject a document |
+| DELETE | `/documents/{id}` | Admin | Delete a document |
+
+### Chat
+
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| POST | `/chat/` | Logged in | Send a message to the AI assistant |
+| GET | `/chat/conversations/` | Logged in | List the user's conversations |
+| GET | `/chat/conversations/{id}/messages/` | Logged in | Retrieve conversation messages |
+| DELETE | `/chat/conversations/{id}/` | Logged in | Delete a conversation |
+
+### Health
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/health` | API health check |
+| GET | `/health/db` | Database connection check |
+
+### Example API Requests
+
+#### Login
+
+```bash
+curl -X POST http://localhost:8101/api/v1/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email": "admin@jatri.com", "password": "admin123"}'
 ```
+
+Example response:
 
 ```json
 {
-  "content": "How can I verify a recruiting agency?",
-  "conversation_id": null
+  "access_token": "<JWT>",
+  "token_type": "bearer"
 }
 ```
+
+#### Create an Agency (Admin)
+
+```bash
+curl -X POST http://localhost:8101/api/v1/agencies/ \
+  -H "Authorization: Bearer <JWT>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Demo Overseas Ltd.",
+    "rl_number": "RL1234",
+    "license_status": "Active",
+    "license_expiry": "2027-12-31"
+  }'
+```
+
+`license_status` must be one of:
+
+- `Active`
+- `Cancelled`
+- `Expired`
+- `Suspended`
+
+#### Search Agencies
+
+```bash
+curl "http://localhost:8101/api/v1/agencies/?search=demo"
+```
+
+#### Create a Job Offer (Admin)
+
+```bash
+curl -X POST http://localhost:8101/api/v1/jobs/ \
+  -H "Authorization: Bearer <JWT>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "country": "Qatar",
+    "job_title": "Construction Worker",
+    "salary": "QAR 1,200 per month",
+    "vacancies": 20,
+    "application_deadline": "2027-03-01"
+  }'
+```
+
+#### Send a Chat Message
+
+```bash
+curl -X POST http://localhost:8101/api/v1/chat/ \
+  -H "Authorization: Bearer <JWT>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "content": "How can I verify a recruiting agency?",
+    "conversation_id": null
+  }'
+```
+
+The chat response includes:
+
+- `conversation_id`
+- `reply`
+- `sources`
+- `jobs`
+- `agencies`
+
+Use the returned `conversation_id` in subsequent requests to continue the same conversation.
+
+### Error Responses
+
+| Status Code | Meaning |
+|---|---|
+| `401` | Missing, invalid, or expired token; incorrect login credentials |
+| `403` | Insufficient permissions |
+| `404` | Resource not found |
+| `409` | Duplicate resource, such as an existing email or RL number |
+| `422` | Invalid request data |
+| `429` | Rate limit exceeded |
+
+Rate-limit responses include a `Retry-After` header indicating when the client can retry.
+
+### Rate Limits
+
+| Action | Limit |
+|---|---|
+| Login | 5 requests per minute per IP |
+| Registration | 3 requests per hour per IP |
+| Chat | 10 messages per minute per user |
+| Document Upload | 5 uploads per hour per admin |
 
 ---
 
 ## Authentication and Authorization
 
-Jatri uses JWT-based authentication.
+Jatri uses JWT-based authentication with Argon2 password hashing.
 
-- User registration stores a hashed password.
-- Login verifies the supplied credentials.
-- Successful login returns a JWT access token.
-- Protected API endpoints validate the token.
-- Role-based dependencies restrict administrator-only operations.
+Authentication flow:
 
-Jatri supports two roles:
+1. During registration, the password is hashed using Argon2.
+2. During login, the supplied password is verified against the stored hash.
+3. A successful login returns a JWT access token.
+4. Protected endpoints validate the token before processing requests.
+5. The user's role is retrieved from the database to enforce access restrictions.
 
-- `user`
-- `admin`
+Jatri supports two user roles:
 
-### Demo Admin Credentials
+| Role | Permissions |
+|---|---|
+| `user` | Access the user dashboard and AI assistant |
+| `admin` | Manage agencies, job offers, and migration documents |
 
-For project evaluation and testing purposes, the following administrator account is provided so that instructors and evaluators can explore the Admin Dashboard.
+The administrator account can only be created using the email configured in `SEED_ADMIN_EMAIL`. That email cannot be registered through the public registration endpoint.
+
+### Demo Admin Account
+
+For educational evaluation and project demonstration, a demo administrator account may be provided.
 
 | Field | Value |
 |---|---|
@@ -526,92 +828,173 @@ For project evaluation and testing purposes, the following administrator account
 
 **Login Instructions:**
 
-1. Open the [Jatri Live Application](https://jatri-psi.vercel.app).
-2. Log in using the demo admin credentials above.
+1. Open the [Jatri Live Application](https://jatri-psi.vercel.app/).
+2. Log in using the demo credentials, if the demo account is enabled.
 3. Open the Admin Dashboard.
-4. Explore the available management features:
+4. Explore:
    - Agency Management
    - Job Offer Management
    - Migration Document Management
 
-> **Note:** This account is intended for educational project evaluation. It should only contain demo data and must not be used to access sensitive production information.
+> **Security Warning:** These are demonstration credentials, not secure production credentials. Do not use them for sensitive data or real administrative operations. Disable or change the demo account credentials before using the application for real users.
 
 ---
 
 ## MCP Integration
 
-Jatri includes an MCP server integration.
+Jatri includes a Model Context Protocol (MCP) server that exposes its migration assistance capabilities to compatible MCP clients.
 
-The MCP implementation exposes the project's supported tools, resources, and prompts through its configured transports:
+The MCP server runs as a separate service and reuses the same tools, services, and database as the backend API.
 
-- HTTP: `/mcp`
-- stdio
+### Available MCP Capabilities
 
-These interfaces allow compatible MCP clients to interact with supported Jatri capabilities.
+| Type | Name | Description |
+|---|---|---|
+| Tool | `verify_agency` | Search for a recruiting agency by RL number or name |
+| Tool | `search_jobs` | Search published overseas job offers by keyword and country |
+| Tool | `search_migrant_documents` | Search approved migration documents using hybrid RAG |
+| Resource | `migration_guide` | General migration assistance information (`jatri://migration/guide`) |
+| Prompt | `migration_assistance` | Instructions for providing migration-related assistance |
+
+### Connect to the Online MCP Server
+
+The MCP server is deployed as a separate Render web service.
+
+**Endpoint:**
+
+```text
+https://jatri-mcp.onrender.com/mcp
+```
+
+This URL is an MCP protocol endpoint, not a normal web page. Opening it directly in a browser may return an error such as `Missing session ID`. This is expected when the endpoint is accessed without an MCP client session.
+
+To test the server, use MCP Inspector:
+
+```bash
+npx @modelcontextprotocol/inspector
+```
+
+Then:
+
+1. Open the MCP Inspector interface.
+2. Select **Streamable HTTP** as the transport.
+3. Enter `https://jatri-mcp.onrender.com/mcp` as the server URL.
+4. Click **Connect**.
+5. Open the Tools, Resources, and Prompts sections to explore the available capabilities.
+
+> **Note:** The online MCP server is provided for demonstration. Its tools are read-only and the server currently has no authentication. It runs on Render's free tier, so the first request after inactivity may take about a minute.
+
+### Run MCP Locally over HTTP
+
+With Docker Compose:
+
+```bash
+docker compose up -d mcp
+```
+
+Local endpoint:
+
+```text
+http://localhost:8765/mcp
+```
+
+### Run MCP over stdio
+
+```bash
+cd backend
+uv run python -m app.mcp.server --transport stdio
+```
+
+stdio starts the MCP server as a local process launched by an MCP client. It is intended for local MCP integrations and is not a hosted HTTP endpoint.
+
+It uses the database configured in the local environment.
 
 ---
 
 ## Deployment
 
-Jatri is deployed using the following services:
+Jatri uses separate deployment services for the frontend, backend API, and MCP server.
 
 | Component | Platform |
 |---|---|
 | Frontend | Vercel |
 | Backend API | Render |
+| MCP Server | Render (separate web service) |
 | Database | Supabase PostgreSQL |
 | Vector Storage | Supabase pgvector |
 | LLM | Groq API |
-| Embeddings | Google Gemini API |
+| Embeddings | Jina AI API |
 
 ### Production URLs
 
-- Frontend: https://jatri-psi.vercel.app
-- Backend: https://jatri-api.onrender.com
-- Swagger: https://jatri-api.onrender.com/docs
+- **Frontend:** https://jatri-psi.vercel.app
+- **Backend API:** https://jatri-api.onrender.com
+- **Swagger Documentation:** https://jatri-api.onrender.com/docs
+- **MCP Server:** https://jatri-mcp.onrender.com/mcp
 
 ---
 
 ## Target Users
 
-Jatri is designed primarily for:
+Jatri is primarily designed for:
 
 - Bangladeshi migrant workers.
 - People planning to work abroad.
 - Individuals researching recruiting agencies.
 - Job seekers looking for overseas employment information.
-- Users who need accessible migration-related information.
+- Users who need accessible migration-related information in Bangla, Banglish, or English.
 
-## Potential Business Model
+## Business Potential
 
-Jatri could be developed into a service for organizations working with migrant workers.
+Jatri could be offered as an AI-powered migration assistance solution to organizations that work with migrant workers.
 
-Potential business models include:
+| Potential Customers | How They Can Use Jatri |
+|---|---|
+| Recruiting Agencies | Automate candidate support, answer common questions, and share job and migration information. |
+| Migration Training Centers | Build an AI assistant using their training materials and migration guidelines. |
+| NGOs and Migrant Support Organizations | Help migrant workers access safe migration information and organizational resources. |
+| Migrant Resource Centers | Provide multilingual assistance and reduce repetitive information requests. |
+| Government and Development Organizations | Use customized migration information systems for large-scale public support. |
 
-- Institutional subscriptions for migration support organizations.
-- Customized information portals for relevant organizations.
-- Managed knowledge-base and document services.
-- Partnerships with organizations providing migrant-worker support.
+### Business Models
 
-These are potential business models, not currently implemented payment features.
+- **SaaS Subscription:** Monthly or yearly access for organizations.
+- **Custom AI Solutions:** Customized AI assistants using an organization's own documents and information.
+- **Enterprise Licensing:** Dedicated deployments for larger organizations.
+
+Jatri's potential value lies in reducing repetitive support work and making migration-related information easier to access through a multilingual AI assistant.
+
+> These are potential customers and revenue models. Commercial validation, pricing, and payment integration have not yet been completed.
 
 ---
 
 ## Limitations and Disclaimer
 
-- Agency information depends on the available stored records and their sources.
-- Job information depends on the published records maintained in Jatri.
-- RAG responses depend on the quality and coverage of uploaded documents.
+Jatri is designed to provide general migration-related information and assistance. However, it has some limitations:
+
+- Agency information depends on the records available in Jatri and their recorded sources.
+- Job information depends on the published job offers maintained in Jatri.
+- RAG responses depend on the quality and coverage of approved documents.
 - AI-generated responses may contain errors or incomplete information.
 - Jatri does not replace official government verification or professional legal advice.
 
-Users should verify important migration decisions with the relevant official authorities.
+**Jatri AI provides general information, not legal advice.**
+
+Users should verify important migration-related decisions with the relevant official authorities.
 
 ---
 
 ## Project Demo
 
-A demonstration video covering the system architecture, major data flows, authentication, AI agent, RAG, MCP, and live application will be available here:
+A demonstration video covering the following aspects of Jatri will be available here:
+
+- System Architecture
+- Application and API Data Flow
+- Authentication and Authorization
+- AI Agent and LangGraph Workflow
+- RAG Document Processing and Retrieval
+- MCP Integration
+- Live Application Demonstration
 
 **[Add Google Drive Demo Video Link]**
 
@@ -621,10 +1004,12 @@ A demonstration video covering the system architecture, major data flows, authen
 
 **Fahim Sahriar**
 
-GitHub: https://github.com/fahim313
+- GitHub: [github.com/fahim313](https://github.com/fahim313)
 
 ---
 
 ## License
 
-Add the project's selected license here if the repository includes one.
+Add the selected open-source license here if the repository includes one.
+
+If no license has been added, the project should not be assumed to be open-source for reuse or redistribution.

@@ -5,7 +5,7 @@ from fastapi import Depends
 from app.core.dependencies import RedisDep
 from app.core.rate_limiter import consume_rate_limit
 from app.db.session import SessionDep
-from app.integrations.embeddings.client import GeminiEmbeddingClient
+from app.integrations.embeddings.client import EmbeddingClient
 from app.integrations.embeddings.dependencies import get_embedding_client
 from app.modules.auth.dependencies import AdminUserDep
 from app.modules.documents.repositories.document_chunk_repository import (
@@ -20,7 +20,7 @@ from app.modules.documents.services.document_service import DocumentService
 def get_document_service(
     session: SessionDep,
     embedding_client: Annotated[
-        GeminiEmbeddingClient,
+        EmbeddingClient,
         Depends(get_embedding_client),
     ],
 ) -> DocumentService:
