@@ -17,7 +17,7 @@ Jatri combines AI agents, Retrieval-Augmented Generation (RAG), database-backed 
 | API Documentation | [Swagger UI](https://jatri-api.onrender.com/docs) |
 | MCP Server | [MCP HTTP Endpoint](https://jatri-mcp.onrender.com/mcp) |
 | GitHub Repository | [fahim313/jatri](https://github.com/fahim313/jatri) |
-| Project Demo | Add Google Drive Demo Video Link |
+| Project Demo | [Watch Demo Video](https://drive.google.com/file/d/1pWaWLhEAGvXgq86rPu10K41omWNGJUCp/view?usp=sharing) |
 
 > **Note:** The backend and MCP server run on Render's free tier. After a period of inactivity, the first request may take some time because the services need to wake up.
 
@@ -990,7 +990,7 @@ A demonstration video covering the following aspects of Jatri will be available 
 - MCP Integration
 - Live Application Demonstration
 
-**[Add Google Drive Demo Video Link]**
+[Watch Jatri Project Demo](https://drive.google.com/file/d/1pWaWLhEAGvXgq86rPu10K41omWNGJUCp/view?usp=sharing)
 
 ---
 
