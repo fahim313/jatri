@@ -725,11 +725,8 @@ function Documents() {
                   const key = doc.status.key;
                   const busy = busyId === doc.id;
 
-                  const canApprove =
-                    key !== "approved" && !PROCESSING_KEYS.includes(key);
-
-                  const canReject =
-                    key !== "rejected" && !PROCESSING_KEYS.includes(key);
+                  const canApprove = key === "pending";
+                  const canReject = key === "pending" || key === "approved";
 
                   const meta = [doc.fileName, formatFileSize(doc.size)]
                     .filter(Boolean)
