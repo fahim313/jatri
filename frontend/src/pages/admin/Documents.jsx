@@ -39,6 +39,14 @@ const actionText = {
       "Jatri AI will start answering questions from it. Approve it only after you have read it and are sure the content is correct.",
     done: "was approved.",
   },
+  reject: {
+    title: "Reject this document?",
+    confirm: "Reject",
+    danger: false,
+    message:
+      "Jatri AI will not use it. If it was approved before, AI will stop answering from it.",
+    done: "was rejected.",
+  },
   delete: {
     title: "Delete this document?",
     confirm: "Delete",
@@ -84,6 +92,9 @@ function Documents() {
   const [retryAfter, setRetryAfter] = useState(0);
 
   const [confirm, setConfirm] = useState(null);
+  const [rejectionReason, setRejectionReason] = useState("");
+  const [rejectionReasonError, setRejectionReasonError] = useState("");
+
   const [busyId, setBusyId] = useState(null);
   const [notice, setNotice] = useState(null);
 
@@ -307,16 +318,36 @@ function Documents() {
   };
 
   const openConfirmation = (doc, action) => {
+    setRejectionReason("");
+    setRejectionReasonError("");
     setNotice(null);
     setConfirm({ doc, action });
   };
 
   const closeConfirmation = () => {
     setConfirm(null);
+    setRejectionReason("");
+    setRejectionReasonError("");
   };
 
-  const runAction = async (doc, action) => {
-    if (!doc || busyId !== null) return;
+  const runAction = async () => {
+    if (!confirm) return;
+
+    const { doc, action } = confirm;
+
+    if (action === "reject") {
+      if (!rejectionReason.trim()) {
+        setRejectionReasonError("Please provide a rejection reason.");
+        return;
+      }
+
+      if (rejectionReason.trim().length > 1000) {
+        setRejectionReasonError(
+          "Rejection reason cannot exceed 1000 characters."
+        );
+        return;
+      }
+    }
 
     setConfirm(null);
     setBusyId(doc.id);
@@ -328,7 +359,11 @@ function Documents() {
       }
 
       if (action === "reject") {
-        await reviewDocument(doc.id, "rejected", "Rejected by admin.");
+        await reviewDocument(
+          doc.id,
+          "rejected",
+          rejectionReason.trim()
+        );
       }
 
       if (action === "delete") {
@@ -340,11 +375,11 @@ function Documents() {
 
       setNotice({
         type: "success",
-        text:
-          action === "reject"
-            ? `“${doc.title}” was rejected.`
-            : `“${doc.title}” ${actionText[action].done}`,
+        text: `“${doc.title}” ${actionText[action].done}`,
       });
+
+      setRejectionReason("");
+      setRejectionReasonError("");
     } catch (err) {
       console.error(`Failed to ${action} document:`, err);
 
@@ -355,11 +390,6 @@ function Documents() {
     } finally {
       setBusyId(null);
     }
-  };
-
-  const runConfirmedAction = () => {
-    if (!confirm) return;
-    return runAction(confirm.doc, confirm.action);
   };
 
   return (
@@ -743,7 +773,7 @@ function Documents() {
                           {canApprove && (
                             <button
                               type="button"
-                              disabled={busy || busyId !== null}
+                              disabled={busy}
                               onClick={() =>
                                 openConfirmation(doc, "approve")
                               }
@@ -756,8 +786,10 @@ function Documents() {
                           {canReject && (
                             <button
                               type="button"
-                              disabled={busy || busyId !== null}
-                              onClick={() => runAction(doc, "reject")}
+                              disabled={busy}
+                              onClick={() =>
+                                openConfirmation(doc, "reject")
+                              }
                               className="rounded px-2 py-1.5 text-xs font-medium text-amber-300 transition hover:bg-amber-500/10 disabled:opacity-50"
                             >
                               Reject
@@ -766,7 +798,7 @@ function Documents() {
 
                           <button
                             type="button"
-                            disabled={busy || busyId !== null}
+                            disabled={busy}
                             onClick={() =>
                               openConfirmation(doc, "delete")
                             }
@@ -792,7 +824,7 @@ function Documents() {
           title={actionText[confirm.action].title}
           confirmLabel={actionText[confirm.action].confirm}
           danger={actionText[confirm.action].danger}
-          onConfirm={runConfirmedAction}
+          onConfirm={runAction}
           onCancel={closeConfirmation}
         >
           <p>
@@ -802,6 +834,56 @@ function Documents() {
           </p>
 
           <p className="mt-2">{actionText[confirm.action].message}</p>
+
+          {confirm.action === "reject" && (
+            <div className="mt-4">
+              <label
+                htmlFor="rejection-reason"
+                className="mb-2 block text-sm font-medium text-zinc-300"
+              >
+                Rejection Reason *
+              </label>
+
+              <textarea
+                id="rejection-reason"
+                value={rejectionReason}
+                onChange={(e) => {
+                  setRejectionReason(e.target.value);
+                  setRejectionReasonError("");
+                }}
+                rows={3}
+                maxLength={1000}
+                placeholder="Explain why this document is being rejected..."
+                aria-invalid={Boolean(rejectionReasonError)}
+                aria-describedby={
+                  rejectionReasonError
+                    ? "rejection-reason-error"
+                    : undefined
+                }
+                className="w-full resize-y rounded-md border border-white/10 bg-zinc-950 px-3 py-2.5 text-sm text-white outline-none placeholder:text-zinc-500 focus:border-white/30"
+              />
+
+              <div className="mt-1 flex items-center justify-between gap-3">
+                {rejectionReasonError ? (
+                  <p
+                    id="rejection-reason-error"
+                    role="alert"
+                    className="text-xs text-red-400"
+                  >
+                    {rejectionReasonError}
+                  </p>
+                ) : (
+                  <span className="text-xs text-zinc-500">
+                    A reason is required.
+                  </span>
+                )}
+
+                <span className="shrink-0 text-xs text-zinc-500">
+                  {rejectionReason.length}/1000
+                </span>
+              </div>
+            </div>
+          )}
         </ConfirmDialog>
       )}
     </div>
