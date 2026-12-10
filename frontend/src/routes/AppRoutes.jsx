@@ -71,14 +71,16 @@ function AppRoutes() {
         </Route>
       </Route>
 
-      {/* Logged-in Routes */}
-      <Route element={<ProtectedRoute />}>
+      {/* User Protected Routes */}
+      <Route element={<ProtectedRoute role="user" />}>
         <Route path="/user" element={<UserLayout />}>
           <Route index element={<Navigate to="dashboard" replace />} />
           <Route path="dashboard" element={<UserDashboard />} />
         </Route>
+      </Route>
 
-        {/* Chat: UserLayout-এর ভেতরে, কিন্তু /user-এর অধীনে নয় */}
+      {/* Authenticated Chat Route */}
+      <Route element={<ProtectedRoute />}>
         <Route element={<UserLayout />}>
           <Route path="/chat" element={<Chat />} />
         </Route>
