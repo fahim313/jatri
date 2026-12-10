@@ -55,15 +55,15 @@ export const reviewDocument = async (
     throw new Error("Invalid document review decision.");
   }
 
-  if (normalizedDecision === "Rejected" && !rejectionReason?.trim()) {
-    throw new Error("A rejection reason is required.");
-  }
-
   const payload = {
     status: normalizedDecision,
   };
 
   if (normalizedDecision === "Rejected") {
+    if (!rejectionReason?.trim()) {
+      throw new Error("A rejection reason is required.");
+    }
+
     payload.rejection_reason = rejectionReason.trim();
   }
 
