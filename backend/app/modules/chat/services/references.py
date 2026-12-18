@@ -1,3 +1,4 @@
+
 import json
 import logging
 from collections.abc import Sequence
@@ -22,9 +23,7 @@ MAX_JOBS = 5
 MAX_AGENCIES = 5
 MAX_DEPTH = 4
 
-
 ONLY_MENTIONED = True
-
 
 DOCUMENT_TOOL_HINTS: tuple[str, ...] = (
     "document",
@@ -50,7 +49,7 @@ SOURCE_TITLE_KEYS: tuple[str, ...] = (
 
 @dataclass
 class _Found:
-    """tool-এর ফলাফল থেকে পাওয়া কাঁচা সারি।"""
+    """Raw records collected from tool results."""
 
     sources: list[JsonDict] = field(default_factory=list)
     jobs: list[JsonDict] = field(default_factory=list)
@@ -141,12 +140,10 @@ def _mentioned(reply_norm: str, *names: object) -> bool:
 
 
 def _loads(text: str) -> object:
-    parsed: object = json.loads(text)
-    return parsed
+    return json.loads(text)
 
 
 def _parse_payload(message: ToolMessage) -> object:
-   
     artifact: object = getattr(message, "artifact", None)
 
     if isinstance(artifact, (dict, list)):
@@ -159,7 +156,7 @@ def _parse_payload(message: ToolMessage) -> object:
 
     try:
         return _loads(text)
-    except ValueError:
+    except (ValueError, TypeError):
         return None
 
 
@@ -181,7 +178,6 @@ def _source_title(row: JsonDict) -> str | None:
         value = row.get(key)
 
         if isinstance(value, str) and value.strip():
-            
             name = value.strip().replace("\\", "/").rsplit("/", 1)[-1]
             return name[:200] or None
 
@@ -226,8 +222,7 @@ def _collect(
 
 
 def _build_sources(rows: list[JsonDict]) -> list[SourceRef]:
-    sources: list[SourceRef] = []
-    seen: set[str] = set()
+    grouped: dict[str, dict[str, object]] = {}
 
     for row in rows:
         title = _source_title(row)
@@ -235,14 +230,46 @@ def _build_sources(rows: list[JsonDict]) -> list[SourceRef]:
         if title is None:
             continue
 
-        key = _norm(title)
+        document_id = _as_int(row.get("document_id"))
+        key = (
+            f"id:{document_id}"
+            if document_id is not None
+            else f"title:{_norm(title)}"
+        )
 
-        if key in seen:
-            continue
+        if key not in grouped:
+            grouped[key] = {
+                "title": title,
+                "document_id": document_id,
+                "page_numbers": set(),
+            }
 
-        seen.add(key)
+        page_number = _as_int(row.get("page_number"))
+
+        if page_number is not None:
+            pages = grouped[key]["page_numbers"]
+            if isinstance(pages, set):
+                pages.add(page_number)
+
+    sources: list[SourceRef] = []
+
+    for item in grouped.values():
+        pages = item["page_numbers"]
+
+        page_numbers = (
+            sorted(pages) if isinstance(pages, set) else []
+        )
+
         sources.append(
-            SourceRef(title=title, document_id=_as_int(row.get("document_id")))
+            SourceRef(
+                title=str(item["title"]),
+                document_id=(
+                    item["document_id"]
+                    if isinstance(item["document_id"], int)
+                    else None
+                ),
+                page_numbers=page_numbers,
+            )
         )
 
         if len(sources) >= MAX_SOURCES:
@@ -251,12 +278,14 @@ def _build_sources(rows: list[JsonDict]) -> list[SourceRef]:
     return sources
 
 
-def _build_jobs(rows: list[JsonDict], reply_norm: str) -> list[JobRef]:
+def _build_jobs(
+    rows: list[JsonDict],
+    reply_norm: str,
+) -> list[JobRef]:
     jobs: list[JobRef] = []
     seen: set[int] = set()
 
     for row in rows:
-        
         status = row.get("status")
 
         if status is not None and str(status).strip().lower() != "published":
@@ -273,6 +302,7 @@ def _build_jobs(rows: list[JsonDict], reply_norm: str) -> list[JobRef]:
             continue
 
         seen.add(job_id)
+
         jobs.append(
             JobRef(
                 id=job_id,
@@ -287,7 +317,10 @@ def _build_jobs(rows: list[JsonDict], reply_norm: str) -> list[JobRef]:
     return jobs
 
 
-def _build_agencies(rows: list[JsonDict], reply_norm: str) -> list[AgencyRef]:
+def _build_agencies(
+    rows: list[JsonDict],
+    reply_norm: str,
+) -> list[AgencyRef]:
     agencies: list[AgencyRef] = []
     seen: set[int] = set()
 
@@ -300,10 +333,15 @@ def _build_agencies(rows: list[JsonDict], reply_norm: str) -> list[AgencyRef]:
 
         rl_number = _text(row.get("rl_number"))
 
-        if ONLY_MENTIONED and not _mentioned(reply_norm, name, rl_number):
+        if ONLY_MENTIONED and not _mentioned(
+            reply_norm,
+            name,
+            rl_number,
+        ):
             continue
 
         seen.add(agency_id)
+
         agencies.append(
             AgencyRef(
                 id=agency_id,
@@ -324,7 +362,8 @@ def build_references(
     messages: Sequence[AnyMessage],
     reply: str,
 ) -> ChatReferences:
-    """এই প্রশ্নে tool যা ফেরত দিয়েছে সেখান থেকে সূত্র, job ও agency বের করে।"""
+    """Build references from tool results relevant to the final reply."""
+
     found = _Found()
     tool_names: list[str] = []
 
@@ -336,15 +375,15 @@ def build_references(
         tool_names.append(name or "?")
 
         before = found.total()
-
         payload = _parse_payload(message)
 
         if payload is not None:
-            is_document_tool = any(hint in name for hint in DOCUMENT_TOOL_HINTS)
+            is_document_tool = any(
+                hint in name for hint in DOCUMENT_TOOL_HINTS
+            )
             _collect(payload, found, is_document_tool)
 
         if found.total() == before:
-            
             logger.info(
                 "Chat references | nothing matched | tool=%s | preview=%r",
                 name or "?",
@@ -360,8 +399,11 @@ def build_references(
     )
 
     logger.info(
-        "Chat references | tools=%s | sources=%d jobs=%d agencies=%d",
+        "Chat references | tools=%s | "
+        "collected_sources=%d | matched_sources=%d | "
+        "jobs=%d | agencies=%d",
         tool_names,
+        len(found.sources),
         len(references.sources),
         len(references.jobs),
         len(references.agencies),

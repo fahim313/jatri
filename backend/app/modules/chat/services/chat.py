@@ -1,4 +1,3 @@
-
 import logging
 from datetime import datetime
 from time import perf_counter
@@ -10,10 +9,9 @@ from langchain_core.messages import (
     AnyMessage,
     HumanMessage,
 )
-from langgraph.graph import MessagesState
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.agents.graph import create_agent_graph
+from app.agents.graph import AgentState, create_agent_graph
 from app.core.exceptions.errors import NotFoundError
 from app.integrations.llm.dependencies import get_router_model
 from app.modules.chat.repositories.chat import ChatRepository
@@ -180,6 +178,7 @@ class ChatService:
                 model=self.model,
                 system_prompt=system_prompt,
                 question_types=route.question_types,
+                response_language=route.response_language,
             )
 
             logger.info(
@@ -187,7 +186,7 @@ class ChatService:
                 conversation_id,
             )
 
-            initial_state: MessagesState = {
+            initial_state: AgentState = {
                 "messages": messages,
             }
 

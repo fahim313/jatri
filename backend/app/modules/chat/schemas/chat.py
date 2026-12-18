@@ -1,3 +1,4 @@
+
 from datetime import datetime
 
 from pydantic import BaseModel, Field
@@ -14,6 +15,7 @@ class ChatRequest(BaseModel):
 class SourceRef(BaseModel):
     title: str
     document_id: int | None = None
+    page_numbers: list[int] = Field(default_factory=list)
 
 
 class JobRef(BaseModel):
@@ -52,13 +54,6 @@ class ConversationItem(BaseModel):
     model_config = {"from_attributes": True}
 
 
-class ConversationHistoryResponse(BaseModel):
-    items: list[ConversationItem]
-    total: int
-    limit: int
-    offset: int
-
-
 class MessageItem(BaseModel):
     id: int
     role: str
@@ -67,6 +62,13 @@ class MessageItem(BaseModel):
     created_at: datetime
 
     model_config = {"from_attributes": True}
+
+
+class ConversationHistoryResponse(BaseModel):
+    items: list[ConversationItem]
+    total: int
+    limit: int
+    offset: int
 
 
 class ConversationMessagesResponse(BaseModel):

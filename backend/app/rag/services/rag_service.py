@@ -1,3 +1,4 @@
+
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.rag.schemas import RAGResult, RAGSource
@@ -19,6 +20,13 @@ class RAGService:
             query=query,
             top_k=top_k,
         )
+
+        if not chunks:
+            return {
+                "context": "",
+                "sources": [],
+                "retrieved_count": 0,
+            }
 
         context = self.context_builder.build(chunks)
 

@@ -1,3 +1,4 @@
+
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -45,7 +46,7 @@ class DocumentChunkRepository:
     ) -> list[dict]:
         similarity = (
             1 - DocumentChunk.embedding.cosine_distance(query_embedding)
-        ).label("similarity")
+        ).label("vector_similarity")
 
         query = (
             select(
@@ -80,7 +81,10 @@ class DocumentChunkRepository:
         search_query: str,
         top_k: int = 5,
     ) -> list[dict]:
-        search_vector = func.websearch_to_tsquery(
+        if not search_query.strip():
+            return []
+
+        search_vector = func.plainto_tsquery(
             "simple",
             search_query,
         )
@@ -88,7 +92,7 @@ class DocumentChunkRepository:
         rank = func.ts_rank(
             DocumentChunk.search_vector,
             search_vector,
-        ).label("similarity")
+        ).label("keyword_score")
 
         query = (
             select(
